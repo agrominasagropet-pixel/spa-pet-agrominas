@@ -121,7 +121,7 @@ function formatarDataLocal(data: string) {
 }
 
 function formatarHorario(horario: string | null | undefined) {
-  if (!horario) return "08:00";
+  if (!horario) return "08:30";
 
   const partes = horario.trim().split(":");
 
@@ -341,7 +341,7 @@ function avisarPetsProntos(numero: string, tutor: string, itens: { nome: string;
   const relogio = String.fromCodePoint(0x23F0);
   const sorriso = String.fromCodePoint(0x1F60A);
 
-  const horarioFormatado = formatarHorario(horario || "08:00");
+  const horarioFormatado = formatarHorario(horario || "08:30");
   const listaPets = itens
     .map((item) => `${patas} ${item.petNome} — ${item.servicoNome}`)
     .join("\n");
@@ -609,7 +609,7 @@ export default function AgendaPage() {
   const [renovacao, setRenovacao] = useState<Agendamento | null>(null);
   const [renovacoesGrupo, setRenovacoesGrupo] = useState<Agendamento[]>([]);
   const [dataInicioRenovacao, setDataInicioRenovacao] = useState("");
-  const [horarioRenovacao, setHorarioRenovacao] = useState("08:00");
+  const [horarioRenovacao, setHorarioRenovacao] = useState("08:30");
   const [salvandoRenovacao, setSalvandoRenovacao] = useState(false);
   const [erroExtra, setErroExtra] = useState("");
   const [carregando, setCarregando] = useState(true);
@@ -628,7 +628,7 @@ export default function AgendaPage() {
     useState<Frequencia>("Avulso");
   const [servicoSelecionado, setServicoSelecionado] = useState("");
   const [dataAgendamento, setDataAgendamento] = useState("");
-  const [horarioAgendamento, setHorarioAgendamento] = useState("08:00");
+  const [horarioAgendamento, setHorarioAgendamento] = useState("08:30");
   const [observacoes, setObservacoes] = useState("");
   const [valorAgendamento, setValorAgendamento] = useState("");
   const [salvando, setSalvando] = useState(false);
@@ -776,7 +776,7 @@ export default function AgendaPage() {
   }
 
   function obterTurno(horario: string | null): Turno {
-    return formatarHorario(horario) < "13:30" ? "Manhã" : "Tarde";
+    return formatarHorario(horario) < "13:00" ? "Manhã" : "Tarde";
   }
 
   function ehPlano(agendamento: Agendamento) {
@@ -825,14 +825,14 @@ export default function AgendaPage() {
     setRenovacoesGrupo(unicos);
     setRenovacao(primeiro);
     setDataInicioRenovacao(adicionarDias(primeiro.data, primeiro.plano === "Quinzenal" ? 14 : 7));
-    setHorarioRenovacao(formatarHorario(primeiro.horario) < "13:30" ? "08:00" : "13:30");
+    setHorarioRenovacao(formatarHorario(primeiro.horario) < "13:00" ? "08:30" : "13:00");
   }
 
   async function confirmarRenovacao() {
     if (!renovacao || salvandoRenovacao || !perfilUsuario) return;
     const selecionados = renovacoesGrupo.length ? renovacoesGrupo : [renovacao];
     if (!selecionados.every(podeRenovarCiclo)) { alert("Conclua os banhos dos ciclos atuais antes de renovar."); return; }
-    if (!dataValida(dataInicioRenovacao) || !["08:00", "13:30"].includes(horarioRenovacao)) {
+    if (!dataValida(dataInicioRenovacao) || !["08:30", "13:00"].includes(horarioRenovacao)) {
       alert("Informe data e turno válidos."); return;
     }
     const planos = selecionados.map(ag => ({
@@ -1015,7 +1015,7 @@ export default function AgendaPage() {
     setFrequenciaAgendamento("Avulso");
     setServicoSelecionado("");
     setDataAgendamento(data || dataSelecionada);
-    setHorarioAgendamento("08:00");
+    setHorarioAgendamento("08:30");
     setObservacoes("");
     setValorAgendamento("");
     setModoReagendamento("unico");
@@ -1704,8 +1704,8 @@ export default function AgendaPage() {
     type LinhaAgenda = { ag: Agendamento; altura: number; textos: string[][] };
     type TurnoAgenda = { titulo: string; horario: string; linhas: LinhaAgenda[] };
     const turnos: TurnoAgenda[] = [
-      { titulo: "MANHÃ", horario: "08:00", linhas: [] },
-      { titulo: "TARDE", horario: "13:30", linhas: [] },
+      { titulo: "MANHÃ", horario: "08:30", linhas: [] },
+      { titulo: "TARDE", horario: "13:00", linhas: [] },
     ];
 
     for (const ag of lista) {
@@ -2318,7 +2318,7 @@ export default function AgendaPage() {
                         </h4>
 
                         <p className="text-sm text-gray-500">
-                          08:00 às 12:00
+                          08:30 às 12:00
                         </p>
                       </div>
 
@@ -2349,7 +2349,7 @@ export default function AgendaPage() {
                         </h4>
 
                         <p className="text-sm text-gray-500">
-                          13:30 às 17:30
+                          13:00 às 17:30
                         </p>
                       </div>
 
@@ -2390,7 +2390,7 @@ export default function AgendaPage() {
               </label>
               <label className="text-sm font-semibold">Turno
                 <select value={horarioRenovacao} onChange={e => setHorarioRenovacao(e.target.value)} className="mt-1 w-full rounded-xl border p-2">
-                  <option value="08:00">Manhã — 08:00</option><option value="13:30">Tarde — 13:30</option>
+                  <option value="08:30">Manhã — 08:30</option><option value="13:00">Tarde — 13:00</option>
                 </select>
               </label>
             </div>
@@ -2653,8 +2653,8 @@ export default function AgendaPage() {
                   disabled={Boolean(agendamentoSelecionado && estaConcluido(agendamentoSelecionado))}
                   className="w-full rounded-xl border border-gray-300 px-4 py-3 outline-none focus:border-gray-500"
                 >
-                  <option value="08:00">08:00</option>
-                  <option value="13:30">13:30</option>
+                  <option value="08:30">08:30</option>
+                  <option value="13:00">13:00</option>
                 </select>
               </div>
 
