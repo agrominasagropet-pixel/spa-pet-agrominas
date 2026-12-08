@@ -1,0 +1,35 @@
+Backup e recuperação local do AGROMINAS
+
+1. Faça um backup diário e antes de cada publicação. Use uma ferramenta
+   PostgreSQL da mesma versão principal do servidor ou mais recente. Guarde os
+   arquivos em diretório local criptografado, fora do repositório, com acesso
+   restrito. Mantenha versões diárias e uma cópia local separada do computador.
+
+2. Pelo terminal, informe host, usuário e banco sem incluir a senha na linha de
+   comando. O pg_dump solicita a senha. Exemplo:
+
+   pg_dump --host HOST --username USUARIO --dbname BANCO --password --format custom --file "D:/Backups-privados/agrominas-AAAA-MM-DD.backup"
+
+   Use uma conta de backup autorizada para todos os esquemas necessários.
+   Não desative TLS na conexão remota. O dump do banco não contém arquivos do
+   Supabase Storage. Se houver arquivos utilizados pela aplicação, mantenha
+   uma cópia separada e restrita, junto do inventário dos buckets.
+
+3. Confira se o arquivo tem tamanho maior que zero, execute pg_restore --list
+   ARQUIVO e registre o SHA-256 com Get-FileHash ARQUIVO -Algorithm SHA256.
+   Verifique o resultado da rotina a cada execução. Não envie dumps, resultados
+   de auditoria, credenciais nem arquivos com dados pessoais ao GitHub.
+
+4. Periodicamente, restaure uma cópia em uma instância Supabase isolada e vazia,
+   com extensões e papéis compatíveis. Confira o endereço de destino antes de
+   restaurar. Em PostgreSQL local comum, teste public e auth quando as
+   dependências estiverem disponíveis, sem os proprietários ou privilégios do
+   ambiente original. Exemplo para uma instância descartável em loopback:
+
+   pg_restore --host 127.0.0.1 --port PORTA_LOCAL --username USUARIO_LOCAL --dbname BANCO_DESCARTAVEL --no-owner --no-privileges --schema public --schema auth --single-transaction --exit-on-error ARQUIVO
+
+5. Valide contagens e vínculos de clientes, pets, agendamentos e recebimentos.
+   Confira RLS, RPCs e a situação das migrações antes de conectar uma versão de
+   teste da aplicação. Registre a data do backup restaurado e o intervalo de
+   dados que ele cobre. Uma restauração parcial não valida os serviços gerenciados
+   nem os arquivos do Storage. Nunca teste a recuperação sobre produção.

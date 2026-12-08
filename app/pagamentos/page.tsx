@@ -1,4 +1,6 @@
 "use client";
+
+import { dataBrasilia, hojeBrasilia } from "@/lib/calendario";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
@@ -73,14 +75,7 @@ type Linha = {
   estornoId?: string;
   observacao?: string;
 };
-function hoje() {
-  const d = new Date();
-  return [
-    d.getFullYear(),
-    String(d.getMonth() + 1).padStart(2, "0"),
-    String(d.getDate()).padStart(2, "0"),
-  ].join("-");
-}
+const hoje = hojeBrasilia;
 function moeda(valor: number | null) {
   if (valor === null) return "Valor a conferir";
   return valor.toLocaleString("pt-BR", {
@@ -89,9 +84,7 @@ function moeda(valor: number | null) {
   });
 }
 function dataBR(data: string) {
-  const [ano, mes, dia] = (data || "")
-    .slice(0, 10)
-    .split("-");
+  const [ano, mes, dia] = dataBrasilia(data).split("-");
   if (!ano || !mes || !dia) return "Não informada";
   return `${dia}/${mes}/${ano}`;
 }
@@ -361,14 +354,14 @@ export default function PagamentosPage() {
         const resumo = resumirCiclo(grupo, registros, conversoes, parcelas, extrasCiclo, atendimentos);
         const saldoPrincipal = resumo.saldo === null ? null : Math.max(0, resumo.saldo - resumo.pendenteExtras);
         if (resumo.saldo === null || resumo.saldo > 0) resultado.push({chave:`conversao-${conversao.id}`,tipo:"plano",situacao:resumo.estado === "conferir" ? "conferir" : "pendente",petId:conversao.pet_id,...info,titulo:`Plano ${conversao.plano_destino} · Ciclo ${conversao.ciclo} · crédito ${moeda(Number(conversao.credito_avulso))}`,ciclo:conversao.ciclo,valor:saldoPrincipal,totalCobranca:resumo.valor,saldoCobranca:resumo.saldo,data:primeiro.data,dataPagamento:"",forma:"",observacao:`Crédito avulso ${moeda(Number(conversao.credito_avulso))} · recebido do saldo ${moeda(recebidoConversao.get(conversao.id)||0)}`});
-        for(const p of parcelas.filter(p=>p.conversao_id===conversao.id)) resultado.push({chave:`parcela-${p.id}`,estornoTipo:"parcela",estornoId:p.id,tipo:"plano",situacao:"pago",petId:conversao.pet_id,...info,titulo:`Parcela do plano ${conversao.plano_destino} · Ciclo ${conversao.ciclo}`,ciclo:conversao.ciclo,valor:Number(p.valor),data:primeiro.data,dataPagamento:(p.data_pagamento||"").slice(0,10),forma:p.forma_pagamento});
+        for(const p of parcelas.filter(p=>p.conversao_id===conversao.id)) resultado.push({chave:`parcela-${p.id}`,estornoTipo:"parcela",estornoId:p.id,tipo:"plano",situacao:"pago",petId:conversao.pet_id,...info,titulo:`Parcela do plano ${conversao.plano_destino} · Ciclo ${conversao.ciclo}`,ciclo:conversao.ciclo,valor:Number(p.valor),data:primeiro.data,dataPagamento:dataBrasilia(p.data_pagamento),forma:p.forma_pagamento});
         // Preserva também os pagamentos comuns: coexistência exige conferência.
         for (const pg of registros) resultado.push({
           chave: `plano-pago-${pg.id}`, estornoTipo: "plano", estornoId: pg.id,
           tipo: "plano", situacao: "pago", petId: pg.pet_id, ...info,
           titulo: `Pagamento comum · Ciclo ${pg.ciclo} convertido`, ciclo: pg.ciclo,
           valor: valorValido(pg.valor), data: primeiro.data,
-          dataPagamento: (pg.data_pagamento || "").slice(0, 10), forma: pg.forma_pagamento || "Não informada",
+          dataPagamento: dataBrasilia(pg.data_pagamento), forma: pg.forma_pagamento || "Não informada",
           observacao: "Conferir possível duplicidade com a conversão. Este pagamento não foi abatido automaticamente do saldo.",
         });
         continue;
@@ -386,7 +379,7 @@ export default function PagamentosPage() {
             ciclo: pg.ciclo,
             valor: valorValido(pg.valor),
             data: primeiro.data,
-            dataPagamento: (pg.data_pagamento || "").slice(0, 10),
+            dataPagamento: dataBrasilia(pg.data_pagamento),
             forma: pg.forma_pagamento || "Não informada",
             observacao:
               registros.length > 1
@@ -448,7 +441,7 @@ export default function PagamentosPage() {
           ciclo: pg.ciclo,
           valor: valorValido(pg.valor),
           data: "",
-          dataPagamento: (pg.data_pagamento || "").slice(0, 10),
+          dataPagamento: dataBrasilia(pg.data_pagamento),
           forma: pg.forma_pagamento || "Não informada",
           observacao: "Agendamento original não localizado.",
         });
@@ -488,7 +481,7 @@ export default function PagamentosPage() {
         saldoCobranca: resumoAvulso.saldo,
         data: at.data,
         dataPagamento: at.forma_pagamento
-          ? (at.data_pagamento || at.data).slice(0, 10)
+          ? dataBrasilia(at.data_pagamento || at.data)
           : "",
         forma: at.forma_pagamento || "",
         atendimentoId: at.id,
@@ -535,7 +528,7 @@ export default function PagamentosPage() {
     }
     // Pagamentos de extras mantêm histórico próprio e data real de recebimento.
     for (const e of pagosExtras) {
-      resultado.push({ chave: `extra-pago-${e.id}`, estornoTipo: "extra", estornoId: e.id, tipo: "extras", situacao: "pago", petId: e.pet_id, ...identificar(e.pet_id), titulo: `+ ${e.nome_servico} · ${e.banho}${e.cicloExtra === null ? "" : ` · Ciclo ${e.cicloExtra}`}`, ciclo: e.cicloExtra, valor: Number(e.valor), data: e.dataBanho, dataPagamento: (e.data_pagamento || "").slice(0,10), forma: e.forma_pagamento || "Não informada" });
+      resultado.push({ chave: `extra-pago-${e.id}`, estornoTipo: "extra", estornoId: e.id, tipo: "extras", situacao: "pago", petId: e.pet_id, ...identificar(e.pet_id), titulo: `+ ${e.nome_servico} · ${e.banho}${e.cicloExtra === null ? "" : ` · Ciclo ${e.cicloExtra}`}`, ciclo: e.cicloExtra, valor: Number(e.valor), data: e.dataBanho, dataPagamento: dataBrasilia(e.data_pagamento), forma: e.forma_pagamento || "Não informada" });
     }
     return resultado;
   }, [
@@ -634,11 +627,10 @@ export default function PagamentosPage() {
         setErroModal("");
         setAviso("Informe a data, a forma e o valor efetivamente recebidos para regularizar este ciclo.");
       } else {
-        const resultado = await supabase.from("agendamentos")
-          .update({ pagamento_status: "Pendente", forma_pagamento_plano: null })
-          .eq("pet_id", linha.petId).eq("ciclo", linha.ciclo).select("id");
-        if (resultado.error) throw resultado.error;
-        if (!resultado.data?.length) throw new Error("Nenhum agendamento foi atualizado. Verifique as permissões do Supabase.");
+        const { error } = await supabase.rpc("alterar_cobranca_plano_sem_recebimento_agrominas", {
+          p_pet: linha.petId, p_ciclo: linha.ciclo, p_acao: "reabrir",
+        });
+        if (error) throw new Error(error.message);
         setConferindo(null);
         await carregar();
         setAba("pendente");
@@ -671,64 +663,14 @@ export default function PagamentosPage() {
     setErro("");
     setAviso("");
     try {
-      const { data: usuario, error: erroUsuario } = await supabase.auth.getUser();
-      if (erroUsuario || !usuario.user) {
-        throw new Error("Sessão expirada. Entre novamente como administradora.");
-      }
-      const { data: perfil, error: erroPerfil } = await supabase
-        .from("perfis")
-        .select("perfil")
-        .eq("id", usuario.user.id)
-        .maybeSingle();
-      if (erroPerfil || perfil?.perfil !== "admin") {
-        throw new Error("Somente a administradora pode cancelar cobranças.");
-      }
-      // Revalida no banco para não usar apenas a lista carregada ao abrir a tela.
-      const { data: conversoesAtuais, error: erroConversoes } = await supabase
-        .from("conversoes_avulso_plano").select("id")
-        .eq("pet_id", linha.petId).eq("ciclo", linha.ciclo).limit(1);
-      if (erroConversoes) throw erroConversoes;
-      if (conversoesAtuais?.length) throw new Error("Este ciclo foi convertido. O cancelamento comum não se aplica ao saldo da conversão.");
-      const { data: ags, error: erroAg } = await supabase
-        .from("agendamentos")
-        .select("id,status,pagamento_status")
-        .eq("pet_id", linha.petId)
-        .eq("ciclo", linha.ciclo);
-      if (erroAg) throw erroAg;
-      if (!ags?.length) throw new Error("Ciclo não encontrado.");
-      const { data: pagamentos, error: erroPg } = await supabase
-        .from("pagamentos_planos")
-        .select("id")
-        .eq("pet_id", linha.petId)
-        .eq("ciclo", linha.ciclo)
-        .limit(1);
-      if (erroPg) throw erroPg;
-      if (pagamentos?.length) {
-        throw new Error("Este ciclo já possui pagamento registrado. Não pode ser cancelado por esta ação.");
-      }
-      if (ags.some(a => normal(a.pagamento_status) === "pago")) {
-        throw new Error("Este ciclo está marcado como pago. Confira antes de cancelar.");
-      }
-      if (ags.every(a => cancelado(a.pagamento_status))) {
-        await carregar();
-        setAviso("Esta cobrança já estava cancelada.");
-        return;
-      }
-      // Cancela apenas a obrigação financeira, nunca o banho nem o atendimento.
-      const ids = ags.map(a => a.id);
-      const { data: atualizados, error: erroUpdate } = await supabase
-        .from("agendamentos")
-        .update({ pagamento_status: "Cancelado" })
-        .in("id", ids)
-        .eq("pet_id", linha.petId)
-        .eq("ciclo", linha.ciclo)
-        .select("id");
-      if (erroUpdate) throw erroUpdate;
-      if (atualizados?.length !== ids.length) {
-        throw new Error("O banco não confirmou o cancelamento de todo o ciclo. Confira antes de tentar novamente.");
-      }
+      const { data, error } = await supabase.rpc("alterar_cobranca_plano_sem_recebimento_agrominas", {
+        p_pet: linha.petId, p_ciclo: linha.ciclo, p_acao: "cancelar",
+      });
+      if (error) throw new Error(error.message);
       await carregar();
-      setAviso("Cobrança financeira cancelada. Banhos e atendimentos preservados.");
+      setAviso(data === 0
+        ? "Esta cobrança já estava cancelada."
+        : "Cobrança financeira cancelada. Banhos e atendimentos preservados.");
     } catch (e: unknown) {
       const mensagem = e instanceof Error ? e.message : "Erro ao cancelar cobrança.";
       setErro(mensagem);
@@ -830,45 +772,15 @@ export default function PagamentosPage() {
         if (!linha.atendimentoId) {
           throw new Error("Atendimento não identificado.");
         }
-        const consulta = await supabase
-          .from("atendimentos")
-          .select("id,forma_pagamento,valor,agendamento_id")
-          .eq("id", linha.atendimentoId)
-          .single();
-        if (consulta.error) throw consulta.error;
-        if (consulta.data.forma_pagamento) {
-          throw new Error(
-            "Este atendimento já consta como pago."
-          );
-        }
-        if (centavos(consulta.data.valor) !== centavos(numero)) {
-          throw new Error("O valor original do atendimento diverge da cobrança. Confira antes de receber; nenhum valor será sobrescrito.");
-        }
-        if (consulta.data.agendamento_id) {
-          const { data: agAtual, error: erroAgAtual } = await supabase.from("agendamentos")
-            .select("plano,pagamento_status,valor_total").eq("id", consulta.data.agendamento_id).single();
-          if (erroAgAtual) throw erroAgAtual;
-          if ((agAtual.plano && normal(agAtual.plano) !== "avulso") || cancelado(agAtual.pagamento_status) || centavos(agAtual.valor_total) !== centavos(numero)) {
-            throw new Error("A cobrança mudou, foi convertida ou cancelada. Atualize e confira antes de receber.");
-          }
-        }
         escritaIniciada = true;
-        const resultado = await supabase
-          .from("atendimentos")
-          .update({
-            forma_pagamento: forma,
-            data_pagamento: dataPagamento,
-          })
-          .eq("id", linha.atendimentoId)
-          .is("forma_pagamento", null)
-          .eq("valor", consulta.data.valor)
-          .select("id");
-        if (resultado.error) throw resultado.error;
-        if (!resultado.data?.length) {
-          throw new Error(
-            "Não foi possível confirmar a gravação."
-          );
-        }
+        const { data, error } = await supabase.rpc("registrar_pagamento_avulso_agrominas", {
+          p_atendimento_id: linha.atendimentoId,
+          p_valor: numero,
+          p_forma: forma,
+          p_data: dataPagamento,
+        });
+        if (error) throw new Error(error.message);
+        if (!data) throw new Error("O banco não confirmou o pagamento.");
                 pagamentoGravado = true;
       }
       if (selecionados.length) {
@@ -981,12 +893,12 @@ export default function PagamentosPage() {
     );
   }
   return (
-    <main className="min-h-screen bg-gray-50">
+    <main className="ag-page min-h-screen">
       <div className="flex min-h-screen">
         <MenuLateral />
-        <section className="min-w-0 flex-1 p-4 md:p-8">
+        <section className="ag-content min-w-0 flex-1 p-4 md:p-8">
           {/* CABEÇALHO */}
-          <header className="mb-6 flex flex-wrap items-center justify-between gap-4">
+          <header className="ag-heading mb-6 flex flex-wrap items-center justify-between gap-4">
             <div>
               <h1 className="text-3xl font-bold text-gray-900">
                 Pagamentos

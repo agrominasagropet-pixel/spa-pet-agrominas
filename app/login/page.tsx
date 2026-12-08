@@ -49,7 +49,14 @@ export default function LoginPage() {
           password: senha,
         });
 
-      if (erroLogin || !data.user) {
+      if (erroLogin) {
+        const credenciaisInvalidas = ["invalid_credentials", "invalid_grant", "user_not_found"].includes(erroLogin.code ?? "");
+        setErro(credenciaisInvalidas
+          ? "Usuário ou senha inválidos."
+          : "Não foi possível acessar o serviço de autenticação. Tente novamente.");
+        return;
+      }
+      if (!data.user) {
         setErro("Usuário ou senha inválidos.");
         return;
       }
@@ -89,18 +96,19 @@ export default function LoginPage() {
       <div className="w-full max-w-md">
         <div className="rounded-3xl border border-emerald-100 bg-white p-7 shadow-xl shadow-emerald-900/5 sm:p-9">
           <div className="text-center">
-            <div className="mx-auto flex w-full justify-center">
+            <div className="mx-auto flex h-36 w-56 items-center justify-center overflow-hidden sm:h-40">
               <Image
                 src="/logo-agrominas.jpg"
                 alt="Logo oficial AGROMINAS Agropecuária"
-                width={260}
-                height={260}
+                width={1170}
+                height={1142}
+                unoptimized
                 priority
-                className="h-auto w-full max-w-[230px] object-contain"
+                className="h-auto w-full scale-125"
               />
             </div>
 
-            <p className="mt-3 text-xs font-bold uppercase tracking-[0.22em] text-emerald-700">
+            <p className="mt-1 text-xs font-bold uppercase tracking-[0.22em] text-emerald-700">
               SPA PET AGROMINAS
             </p>
 
@@ -112,7 +120,7 @@ export default function LoginPage() {
           <form
             onSubmit={entrar}
             autoComplete="off"
-            className="mt-8 space-y-5"
+            className="mt-6 space-y-5"
           >
             <div>
               <label

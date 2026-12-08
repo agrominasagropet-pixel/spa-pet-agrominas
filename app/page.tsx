@@ -1,5 +1,7 @@
 "use client";
 
+import { HORARIO_MANHA, HORARIO_TARDE, hojeBrasilia } from "@/lib/calendario";
+
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { paginar } from "@/lib/paginacao";
@@ -77,7 +79,7 @@ function formatarData(data: string) {
 }
 
 function formatarHorario(horario: string | null | undefined) {
-  if (!horario) return "08:30";
+  if (!horario) return HORARIO_MANHA;
 
   const partes = horario.split(":");
   const horas = (partes[0] || "08").padStart(2, "0");
@@ -93,15 +95,7 @@ function formatarValor(valor: number) {
   });
 }
 
-function obterDataLocal() {
-  const hoje = new Date();
-
-  const ano = hoje.getFullYear();
-  const mes = String(hoje.getMonth() + 1).padStart(2, "0");
-  const dia = String(hoje.getDate()).padStart(2, "0");
-
-  return `${ano}-${mes}-${dia}`;
-}
+const obterDataLocal = hojeBrasilia;
 
 function calcularDias(data: string) {
   const hoje = new Date(`${obterDataLocal()}T00:00:00`);
@@ -241,7 +235,7 @@ export default function Home() {
 
   const agendamentosManha = agendamentosHoje
     .filter(function (agendamento) {
-      return formatarHorario(agendamento.horario) < "13:30";
+      return formatarHorario(agendamento.horario) < HORARIO_TARDE;
     })
     .sort(function (a, b) {
       return formatarHorario(a.horario).localeCompare(
@@ -251,7 +245,7 @@ export default function Home() {
 
   const agendamentosTarde = agendamentosHoje
     .filter(function (agendamento) {
-      return formatarHorario(agendamento.horario) >= "13:30";
+      return formatarHorario(agendamento.horario) >= HORARIO_TARDE;
     })
     .sort(function (a, b) {
       return formatarHorario(a.horario).localeCompare(
@@ -475,14 +469,15 @@ export default function Home() {
   }
 
   return (
-    <main className="min-h-screen bg-gray-100">
+    <main className="ag-page min-h-screen">
       <div className="flex min-h-screen">
         <MenuLateral />
 
-        <section className="min-w-0 flex-1 p-4 sm:p-8">
-          <div className="mb-8">
+        <section className="ag-content min-w-0 flex-1 p-4 sm:p-8">
+          <header className="ag-heading mb-6">
             <p className="text-sm font-medium text-gray-500">
               {new Date().toLocaleDateString("pt-BR", {
+                timeZone: "America/Sao_Paulo",
                 weekday: "long",
                 day: "2-digit",
                 month: "long",
@@ -496,7 +491,7 @@ export default function Home() {
             <p className="mt-1 text-gray-500">
               Aqui está o resumo da operação de hoje no SPA PET AGROMINAS.
             </p>
-          </div>
+          </header>
 
           {erroCarregamento && (
             <div role="alert" className="mb-6 flex flex-col gap-3 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800 sm:flex-row sm:items-center sm:justify-between">
@@ -509,7 +504,7 @@ export default function Home() {
 
           {/* Cartões de resumo */}
           <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
-            <div className="rounded-2xl bg-white p-6 shadow-sm">
+            <div className="ag-surface rounded-2xl bg-white p-6">
               <div className="flex items-center justify-between">
                 <p className="text-sm font-medium text-gray-500">
                   Agendamentos hoje
@@ -526,7 +521,7 @@ export default function Home() {
               </p>
             </div>
 
-            <div className="rounded-2xl bg-white p-6 shadow-sm">
+            <div className="ag-surface rounded-2xl bg-white p-6">
               <div className="flex items-center justify-between">
                 <p className="text-sm font-medium text-gray-500">
                   Pets cadastrados
@@ -543,7 +538,7 @@ export default function Home() {
               </p>
             </div>
 
-            <div className="rounded-2xl bg-white p-6 shadow-sm">
+            <div className="ag-surface rounded-2xl bg-white p-6">
               <div className="flex items-center justify-between">
                 <p className="text-sm font-medium text-gray-500">
                   Renovações próximas
@@ -562,7 +557,7 @@ export default function Home() {
           </div>
 
           {/* Renovações e pesquisa */}
-          <div className="mt-6 rounded-2xl bg-white p-6 shadow-sm">
+          <div className="mt-6 ag-surface rounded-2xl bg-white p-6">
             <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
               <div>
                 <h3 className="text-xl font-semibold text-gray-900">
@@ -759,7 +754,7 @@ export default function Home() {
             </div>
 
             <div className="grid gap-6 lg:grid-cols-2">
-              <div className="rounded-2xl bg-white p-6 shadow-sm">
+              <div className="ag-surface rounded-2xl bg-white p-6">
                 <div className="flex items-center justify-between">
                   <div>
                     <h4 className="font-semibold text-gray-900">
@@ -767,7 +762,7 @@ export default function Home() {
                     </h4>
 
                     <p className="text-sm text-gray-500">
-                      08:00 às 12:00
+                      {HORARIO_MANHA} às 12:00
                     </p>
                   </div>
 
@@ -789,7 +784,7 @@ export default function Home() {
                 </div>
               </div>
 
-              <div className="rounded-2xl bg-white p-6 shadow-sm">
+              <div className="ag-surface rounded-2xl bg-white p-6">
                 <div className="flex items-center justify-between">
                   <div>
                     <h4 className="font-semibold text-gray-900">
@@ -797,7 +792,7 @@ export default function Home() {
                     </h4>
 
                     <p className="text-sm text-gray-500">
-                      13:30 às 17:30
+                      {HORARIO_TARDE} às 17:30
                     </p>
                   </div>
 
@@ -831,7 +826,7 @@ export default function Home() {
           </div>
 
           {/* Últimos atendimentos */}
-          <div className="mt-8 rounded-2xl bg-white p-6 shadow-sm">
+          <div className="mt-8 ag-surface rounded-2xl bg-white p-6">
             <div className="flex items-center justify-between">
               <div>
                 <h3 className="text-xl font-semibold text-gray-900">

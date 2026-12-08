@@ -3,6 +3,7 @@ const { test } = require('node:test');
 const fs = require('node:fs');
 const Module = require('node:module');
 const ts = require('typescript');
+const vm = require('node:vm');
 
 function carregarModulo(caminho, dependencias = {}) {
   const arquivo = require.resolve(caminho);
@@ -25,6 +26,43 @@ const comReajuste = [
   { ...historico, reajuste_ciclo: { valor_ciclo: 160.5, valor_banho: 180 } },
   { ...pendente, reajuste_ciclo: { valor_ciclo: 160.5, valor_banho: 160.5 } },
 ];
+
+test('salvar o preço do ciclo em andamento aceita uma data inicial anterior', async () => {
+  const fonte = fs.readFileSync(require.resolve('../app/clientes-pets/page.tsx'), 'utf8');
+  const trecho = fonte.slice(fonte.indexOf('  async function atualizarClienteExistente()'),
+    fonte.indexOf('  async function salvarCliente()'));
+  const original = {
+    id: 'pet', nome: 'Pet', observacoes: '',
+    servicos: { frequencia: 'Mensal', dataInicio: '2026-01-01', valorTotal: '140' },
+  };
+  const pet = { ...original, servicos: { ...original.servicos, valorTotal: '150' } };
+  const chamadas = [];
+  const supabase = {
+    from: tabela => ({
+      select: () => ({
+        eq: () => tabela === 'pets'
+          ? { single: async () => ({ data: { frequencia: 'Mensal' } }) }
+          : Promise.resolve({ data: [{ plano: 'Mensal', ciclo: 1 }] }),
+      }),
+      update: () => ({ eq: async () => ({ error: null }) }),
+    }),
+    rpc: async (nome, args) => {
+      chamadas.push([nome, args.p_valor_anterior, args.p_dados.valor_total]);
+      return { data: { atualizados: 1 } };
+    },
+  };
+  const contexto = {
+    supabase, pets: [pet], clientes: [{ id: 'cliente', pets: [original] }], clienteEditandoId: 'cliente',
+    modoInicioPlano: {}, reaplicarValores: [], valorNumerico: valorMonetarioCadastro,
+    hojeISO: () => '2026-12-08', mensagemReajuste: (_, resultado) => String(resultado.atualizados),
+    nomeCliente: 'Tutor', cpf: '', contato: '', cep: '', endereco: '', numero: '', bairro: '',
+    observacoesCliente: '',
+  };
+  await vm.runInNewContext(ts.transpileModule(trecho, {
+    compilerOptions: { target: ts.ScriptTarget.ES2020 },
+  }).outputText + '\natualizarClienteExistente()', contexto);
+  assert.deepEqual(chamadas, [['salvar_reajuste_pet_v2_agrominas', 140, 150]]);
+});
 
 test('a cobrança usa o novo valor autorizado, inclusive quando ele é menor que o histórico', () => {
   const extra = { valor: 15, pagamento_status: 'Pendente' };

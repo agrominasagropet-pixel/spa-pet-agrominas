@@ -1,5 +1,7 @@
 "use client";
 
+import { HORARIO_MANHA, HORARIO_TARDE } from "@/lib/calendario";
+
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import MenuLateral from "@/app/components/MenuLateral";
@@ -50,9 +52,9 @@ const configuracaoInicial: Configuracoes = {
   bairro: "",
   cidade: "",
   uf: "",
-  horario_manha_inicio: "08:00",
+  horario_manha_inicio: HORARIO_MANHA,
   horario_manha_fim: "12:00",
-  horario_tarde_inicio: "13:30",
+  horario_tarde_inicio: HORARIO_TARDE,
   horario_tarde_fim: "17:30",
 };
 
@@ -128,7 +130,12 @@ export default function ConfiguracoesPage() {
       if (resultadoConfig.error) throw resultadoConfig.error;
       if (resultadoServicos.error) throw resultadoServicos.error;
       if (resultadoPerfis.error) throw resultadoPerfis.error;
-      if (resultadoConfig.data) setConfig({ ...configuracaoInicial, ...resultadoConfig.data });
+      if (resultadoConfig.data) setConfig({
+        ...configuracaoInicial, ...resultadoConfig.data,
+        horario_manha_inicio: HORARIO_MANHA, horario_tarde_inicio: HORARIO_TARDE,
+        horario_manha_fim: resultadoConfig.data.horario_manha_fim?.slice(0, 5) ?? configuracaoInicial.horario_manha_fim,
+        horario_tarde_fim: resultadoConfig.data.horario_tarde_fim?.slice(0, 5) ?? configuracaoInicial.horario_tarde_fim,
+      });
       setServicos((resultadoServicos.data || []) as Servico[]);
       setPerfis((resultadoPerfis.data || []) as Perfil[]);
     } catch (erro) {
@@ -436,14 +443,14 @@ export default function ConfiguracoesPage() {
   }
 
   return (
-    <div className="flex min-h-screen bg-slate-50">
+    <div className="ag-page flex min-h-screen">
       <MenuLateral />
 
-    <main className="min-h-screen min-w-0 flex-1 bg-slate-50">
-        <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
+    <main className="ag-content min-h-screen flex-1">
+        <div className="mx-auto max-w-7xl px-4 pb-6 md:pt-6 sm:px-6 lg:px-8">
 
           {/* CABEÇALHO */}
-          <div className="mb-8 flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+          <div className="ag-heading mb-6 flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
             <div>
               <div className="flex items-center gap-3">
                 <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-600 text-2xl shadow-sm">
@@ -718,31 +725,26 @@ export default function ConfiguracoesPage() {
 
                 <div className="grid grid-cols-2 gap-4">
                   <div>
-                    <label className="mb-2 block text-xs font-semibold text-slate-600">
+                    <label htmlFor="horario_manha_inicio" className="mb-2 block text-xs font-semibold text-slate-600">
                       Início
                     </label>
 
                     <input
                       type="time"
-                      value={config.horario_manha_inicio}
-                      onChange={(e) =>
-                        atualizarCampo(
-                          "horario_manha_inicio",
-                          e.target.value
-                        )
-                      }
+                      id="horario_manha_inicio" value={config.horario_manha_inicio}
+                      readOnly
                       className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm"
                     />
                   </div>
 
                   <div>
-                    <label className="mb-2 block text-xs font-semibold text-slate-600">
+                    <label htmlFor="horario_manha_fim" className="mb-2 block text-xs font-semibold text-slate-600">
                       Encerramento
                     </label>
 
                     <input
                       type="time"
-                      value={config.horario_manha_fim}
+                      id="horario_manha_fim" value={config.horario_manha_fim}
                       onChange={(e) =>
                         atualizarCampo(
                           "horario_manha_fim",
@@ -772,31 +774,26 @@ export default function ConfiguracoesPage() {
 
                 <div className="grid grid-cols-2 gap-4">
                   <div>
-                    <label className="mb-2 block text-xs font-semibold text-slate-600">
+                    <label htmlFor="horario_tarde_inicio" className="mb-2 block text-xs font-semibold text-slate-600">
                       Início
                     </label>
 
                     <input
                       type="time"
-                      value={config.horario_tarde_inicio}
-                      onChange={(e) =>
-                        atualizarCampo(
-                          "horario_tarde_inicio",
-                          e.target.value
-                        )
-                      }
+                      id="horario_tarde_inicio" value={config.horario_tarde_inicio}
+                      readOnly
                       className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm"
                     />
                   </div>
 
                   <div>
-                    <label className="mb-2 block text-xs font-semibold text-slate-600">
+                    <label htmlFor="horario_tarde_fim" className="mb-2 block text-xs font-semibold text-slate-600">
                       Encerramento
                     </label>
 
                     <input
                       type="time"
-                      value={config.horario_tarde_fim}
+                      id="horario_tarde_fim" value={config.horario_tarde_fim}
                       onChange={(e) =>
                         atualizarCampo(
                           "horario_tarde_fim",

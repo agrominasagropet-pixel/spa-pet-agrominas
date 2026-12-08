@@ -1,8 +1,9 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --background: #f5f7f6;
+  --foreground: #163329;
+  color-scheme: light;
 }
 
 @theme inline {
@@ -12,15 +13,95 @@
   --font-mono: var(--font-geist-mono);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
-
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-geist-sans), Arial, Helvetica, sans-serif;
+}
+
+.ag-page {
+  background: var(--background);
+}
+
+.ag-content {
+  width: 100%;
+  min-width: 0;
+}
+
+.ag-heading {
+  padding: clamp(1rem, 2vw, 1.25rem);
+  border: 1px solid #cee4d6;
+  border-radius: 0.875rem;
+  background: #ffffff;
+}
+
+.ag-heading :is(h1, h2) {
+  color: #124534;
+  letter-spacing: -0.035em;
+}
+
+.ag-surface {
+  border: 1px solid #d9e8de;
+  box-shadow: 0 2px 3px rgb(22 51 41 / 4%);
+}
+
+.ag-sidebar {
+  background: #ffffff;
+}
+
+.ag-page :is(button, a, input, select, textarea):focus-visible {
+  outline: 2px solid #047857;
+  outline-offset: 2px;
+}
+
+.ag-page [role="dialog"]:not(.ag-sidebar) {
+  max-height: 92dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+@media (max-width: 767px) {
+  .ag-content {
+    padding-top: 4.5rem;
+  }
+}
+
+
+/* AGROMINAS - acabamento visual compacto */
+.ag-heading {
+  padding: 1rem 1.25rem;
+}
+
+.ag-heading h1 {
+  line-height: 1.2;
+}
+
+.ag-sidebar nav a {
+  transition: background-color 150ms, color 150ms;
+}
+
+.ag-sidebar nav a[aria-current="page"] {
+  font-weight: 700;
+}
+
+.ag-sidebar nav a svg {
+  flex-shrink: 0;
+}
+
+.ag-surface {
+  box-shadow: 0 1px 3px rgb(22 51 41 / 4%);
+}
+
+@media (min-width: 1024px) {
+  .ag-heading p {
+    margin-top: 0.25rem;
+  }
+
+  .ag-content .ag-surface {
+    scroll-margin-top: 1rem;
+  }
+
+  .ag-content .grid > .ag-surface {
+    padding: 0.875rem 1rem;
+  }
 }

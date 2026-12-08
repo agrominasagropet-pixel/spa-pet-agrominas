@@ -3,10 +3,19 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/lib/supabase";
 
 type PerfilAcesso = "admin" | "operacional" | null;
+
+const caminhosIcones: Record<string, string> = {
+  "/": "M3 10l9-7 9 7v11h-6v-7H9v7H3z",
+  "/agenda": "M3 5h18v16H3z M3 10h18 M7 3v4 M17 3v4 M7 14h2 M12 14h2 M7 18h2",
+  "/clientes-pets": "M16 21v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2 M9.5 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8 M20 8v6 M17 11h6",
+  "/pagamentos": "M3 5h18v14H3z M3 10h18 M7 15h4",
+  "/relatorios": "M3 3v18h18 M7 17v-5 M12 17V7 M17 17V4",
+  "/configuracoes": "M4 6h16 M4 12h16 M4 18h16 M8 3v6 M16 9v6 M10 15v6",
+};
 
 const itensMenu = [
   { nome: "Início", href: "/", icone: "🏠", somenteAdmin: false },
@@ -26,6 +35,9 @@ export default function MenuLateral() {
   const [perfilUsuario, setPerfilUsuario] = useState<PerfilAcesso>(null);
   const [carregandoPerfil, setCarregandoPerfil] = useState(true);
   const [menuAberto, setMenuAberto] = useState(false);
+  const abrirMenu = useRef<HTMLButtonElement>(null);
+  const fecharMenu = useRef<HTMLButtonElement>(null);
+  const painel = useRef<HTMLElement>(null);
 
   useEffect(() => {
     let ativo = true;
@@ -94,10 +106,24 @@ export default function MenuLateral() {
 
   useEffect(() => {
     if (!menuAberto) return;
+    fecharMenu.current?.focus();
+    const botao = abrirMenu.current;
 
     const aoPressionar = (evento: KeyboardEvent) => {
       if (evento.key === "Escape") {
         setMenuAberto(false);
+      }
+      if (evento.key === "Tab" && painel.current?.getClientRects().length) {
+        const itens = painel.current.querySelectorAll<HTMLElement>("a[href], button:not(:disabled)");
+        const primeiro = itens[0];
+        const ultimo = itens[itens.length - 1];
+        if (evento.shiftKey && document.activeElement === primeiro && ultimo) {
+          evento.preventDefault();
+          ultimo.focus();
+        } else if (!evento.shiftKey && document.activeElement === ultimo && primeiro) {
+          evento.preventDefault();
+          primeiro.focus();
+        }
       }
     };
 
@@ -105,6 +131,7 @@ export default function MenuLateral() {
 
     return () => {
       window.removeEventListener("keydown", aoPressionar);
+      botao?.focus();
     };
   }, [menuAberto]);
 
@@ -146,7 +173,7 @@ export default function MenuLateral() {
   const conteudo = (
     <>
       {/* LOGO OFICIAL AGROMINAS */}
-      <div className="border-b border-emerald-900/10 px-5 pb-5 pt-7">
+      <div className="border-b border-emerald-900/10 px-4 pb-3 pt-3">
         <Link
           href="/"
           onClick={() => setMenuAberto(false)}
@@ -158,7 +185,7 @@ export default function MenuLateral() {
             width={230}
             height={230}
             priority
-            className="h-auto w-full max-w-[185px] object-contain"
+            className="h-auto w-full max-w-[120px] object-contain"
           />
 
           <p className="mt-1 text-center text-[11px] font-bold uppercase tracking-[0.12em] text-emerald-800">
@@ -173,10 +200,10 @@ export default function MenuLateral() {
 
       {/* NAVEGAÇÃO */}
       <nav
-        className="min-h-0 flex-1 overflow-y-auto px-3 py-6"
+        className="min-h-0 flex-1 overflow-y-auto px-3 py-3"
         aria-label="Navegação principal"
       >
-        <p className="mb-3 px-3 text-[11px] font-bold uppercase tracking-[0.18em] text-slate-400">
+        <p className="mb-2 px-3 text-[11px] font-bold uppercase tracking-[0.18em] text-slate-400">
           Menu principal
         </p>
 
@@ -189,7 +216,7 @@ export default function MenuLateral() {
             Não foi possível identificar as permissões desta conta.
           </p>
         ) : (
-          <div className="space-y-1.5">
+          <div className="space-y-1">
             {itensVisiveis.map((item) => {
               const ativo =
                 item.href === "/"
@@ -205,21 +232,23 @@ export default function MenuLateral() {
                   aria-current={
                     ativo ? "page" : undefined
                   }
-                  className={`group flex min-h-12 items-center gap-3 rounded-xl border-l-[3px] px-3 py-3 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 ${
+                  className={`group flex min-h-10 items-center gap-3 rounded-lg border-l-[3px] px-3 py-1.5 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 ${
                     ativo
-                      ? "border-emerald-600 bg-emerald-100 text-emerald-950"
+                      ? "border-emerald-600 bg-emerald-50 text-emerald-800"
                       : "border-transparent text-slate-600 hover:bg-emerald-50 hover:text-emerald-900"
                   }`}
                 >
                   <span
-                    className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-lg ${
+                    className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-lg ${
                       ativo
-                        ? "bg-white/80"
-                        : "bg-slate-100 group-hover:bg-white"
+                        ? "bg-transparent"
+                        : "bg-transparent"
                     }`}
                     aria-hidden="true"
                   >
-                    {item.icone}
+                    <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+  <path d={caminhosIcones[item.href]} />
+</svg>
                   </span>
 
                   <span className="flex-1">
@@ -228,7 +257,7 @@ export default function MenuLateral() {
 
                   {ativo && (
                     <span
-                      className="h-2 w-2 rounded-full bg-emerald-600"
+                      className="h-1.5 w-1.5 rounded-full bg-emerald-600"
                       aria-hidden="true"
                     />
                   )}
@@ -240,12 +269,12 @@ export default function MenuLateral() {
       </nav>
 
       {/* USUÁRIO E SAIR */}
-      <div className="border-t border-emerald-900/10 p-4">
+      <div className="border-t border-emerald-900/10 p-2">
         {nomeUsuario && perfilUsuario ? (
-          <div className="rounded-2xl border border-emerald-100 bg-white p-3 shadow-sm">
+          <div className="rounded-2xl border border-emerald-100 bg-white p-2">
             <div className="flex items-center gap-3">
               <div
-                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-emerald-700 text-sm font-extrabold text-white"
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-emerald-700 text-sm font-extrabold text-white"
                 aria-hidden="true"
               >
                 {nomeUsuario
@@ -268,7 +297,7 @@ export default function MenuLateral() {
               type="button"
               onClick={() => void sair()}
               disabled={saindo}
-              className="mt-3 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm font-semibold text-slate-600 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700 disabled:cursor-wait disabled:opacity-50"
+              className="mt-2 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-sm font-semibold text-slate-600 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700 disabled:cursor-wait disabled:opacity-50"
             >
               {saindo
                 ? "Saindo..."
@@ -304,6 +333,7 @@ export default function MenuLateral() {
       {/* BOTÃO DO MENU NO CELULAR */}
       <button
         type="button"
+        ref={abrirMenu}
         onClick={() => setMenuAberto(true)}
         aria-label="Abrir menu"
         aria-expanded={menuAberto}
@@ -324,13 +354,15 @@ export default function MenuLateral() {
           />
 
           <aside
+            ref={painel}
             id="menu-agrominas-mobile"
             role="dialog"
             aria-modal="true"
             aria-label="Menu principal"
-            className="absolute inset-y-0 left-0 flex w-[min(85vw,290px)] flex-col bg-[#f7faf8] shadow-2xl"
+            className="ag-sidebar absolute inset-y-0 left-0 flex w-[min(85vw,290px)] flex-col shadow-2xl"
           >
             <button
+              ref={fecharMenu}
               type="button"
               onClick={() => setMenuAberto(false)}
               aria-label="Fechar menu"
@@ -345,7 +377,7 @@ export default function MenuLateral() {
       )}
 
       {/* MENU DESKTOP */}
-      <aside className="sticky top-0 hidden h-screen w-[268px] shrink-0 flex-col border-r border-emerald-100 bg-[#f7faf8] md:flex">
+      <aside className="ag-sidebar sticky top-0 hidden h-dvh w-[228px] shrink-0 flex-col border-r border-emerald-100 md:flex xl:w-[248px]">
         {conteudo}
       </aside>
     </>

@@ -1,5 +1,7 @@
 "use client";
 
+import { HORARIO_MANHA, HORARIO_TARDE, hojeBrasilia, horarioPadrao } from "@/lib/calendario";
+
 import { ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { associarDadosAgenda, CAMPOS_PETS_AGENDA, confirmarLeituraAgenda, ErroLeituraAgenda } from "@/lib/agenda-dados";
@@ -125,7 +127,7 @@ function formatarDataLocal(data: string) {
 }
 
 function formatarHorario(horario: string | null | undefined) {
-  if (!horario) return "08:30";
+  if (!horario) return HORARIO_MANHA;
 
   const partes = horario.trim().split(":");
 
@@ -136,13 +138,7 @@ function formatarHorario(horario: string | null | undefined) {
   return horario;
 }
 
-function obterDataLocal() {
-  const hoje = new Date();
-
-  return `${hoje.getFullYear()}-${String(
-    hoje.getMonth() + 1
-  ).padStart(2, "0")}-${String(hoje.getDate()).padStart(2, "0")}`;
-}
+const obterDataLocal = hojeBrasilia;
 
 function formatarValor(valor: number | null | undefined) {
   return Number(valor || 0).toLocaleString("pt-BR", {
@@ -345,7 +341,7 @@ function avisarPetsProntos(numero: string, tutor: string, itens: { nome: string;
   const relogio = String.fromCodePoint(0x23F0);
   const sorriso = String.fromCodePoint(0x1F60A);
 
-  const horarioFormatado = formatarHorario(horario || "08:30");
+  const horarioFormatado = formatarHorario(horario || HORARIO_MANHA);
   const listaPets = itens
     .map((item) => `${patas} ${item.petNome} — ${item.servicoNome}`)
     .join("\n");
@@ -428,39 +424,39 @@ function documentoComprovante(conteudo: string, titulo: string) {
     return;
   }
   const html = `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8" />
-    <title>${escaparHTMLComprovante(titulo)} - SPA PET AGROMINAS</title>
+    <title>${escaparHTMLComprovante(titulo)} - SPA PET</title>
     <style>
       @page { size: 80mm auto; margin: 0; }
       * { box-sizing: border-box; }
       html, body { margin: 0; padding: 0; }
-      body { width: 80mm; padding: 5mm 4mm 7mm; color: #000; background: #fff;
+      body { box-sizing: border-box; width: 100%; max-width: 76mm; margin: 0 auto; padding: 1mm 5mm 5mm; color: #000; background: #fff;
              font: 11px/1.45 Arial, Helvetica, sans-serif; overflow-wrap: anywhere; }
-      .logo-impressao { display: block; width: 47mm; max-height: 42mm; height: auto; object-fit: contain; margin: 0 auto 2mm; }
+      .logo-impressao { display: block; width: 35mm; max-height: 30mm; height: auto; object-fit: contain; margin: 0 auto 2mm; }
       .marca { text-align: center; font-size: 15px; font-weight: 900; letter-spacing: .6px; }
-      .documento { text-align: center; font-size: 11px; font-weight: 800; margin: 10px 0; }
-      .separador { border: 0; border-top: 1px dashed #000; margin: 10px 0; }
-      .linha { display: flex; gap: 5px; margin: 5px 0; align-items: baseline; }
-      .linha .rotulo { flex-shrink: 0; font-weight: 700; }
-      .linha .valor { text-align: left; min-width: 0; }
+      .documento { text-align: center; font-size: 11px; font-weight: 800; margin: 6px 0; }
+      .separador { border: 0; border-top: 1px solid #aaa; margin: 6px 0; }
+      .linha { display: flex; justify-content: space-between; gap: 6px; margin: 3px 0; align-items: baseline; }
+      .linha .rotulo { flex: 1; font-weight: 500; }
+      .linha .valor { text-align: right; min-width: 0; font-weight: 700; }
       .pet { padding: 7px 0; border-bottom: 1px dashed #888; break-inside: avoid; }
       .pet:last-child { border-bottom: 0; }
       .nome-pet { font-size: 13px; font-weight: 800; }
       .detalhe { font-size: 10px; margin-top: 3px; }
       .etiqueta { font-size: 9px; font-weight: 800; text-transform: uppercase; letter-spacing: .5px; }
       .montante { text-align: center; font-size: 21px; font-weight: 900; margin: 2px 0 5px; }
-      .pagamento { border: 1.5px solid #000; padding: 7px; text-align: center; margin: 9px 0; }
+      .pagamento { border: 0; padding: 3px; text-align: center; margin: 9px 0; }
       .pagamento strong { display: block; font-size: 13px; letter-spacing: .6px; }
       .observacao { font-size: 9px; line-height: 1.4; margin-top: 6px; }
-      .rodape { text-align: center; font-size: 10px; margin-top: 16px; }
+      .rodape { text-align: center; font-size: 10px; margin-top: 7px; }
       @media print { body { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
     </style></head><body>
     <img class="logo-impressao" src="/logo-agrominas-impressao.png" alt="Logo AGROMINAS" />
-    <div class="marca">SPA PET AGROMINAS</div>
+    <div class="marca">SPA PET</div>
     <hr class="separador" />
     <div class="documento">${escaparHTMLComprovante(titulo)}</div>
     ${conteudo}
     <hr class="separador" />
-    <div class="rodape">Obrigado pela confiança!<br />SPA PET AGROMINAS</div>
+    <div class="rodape">Obrigado pela confiança!<br />SPA PET</div>
     </body></html>`;
   janela.document.open();
   janela.document.write(html);
@@ -505,30 +501,31 @@ function imprimirComprovante(
   const valorBase = valor == null ? null : valor - extrasAtivos.reduce((total, extra) => total + Number(extra.valor), 0);
   const recebidoBase = pagamento.recebido == null ? 0 : pagamento.recebido - extrasRecebidos;
   const saldoBase = pagamento.saldo == null ? null : pagamento.saldo - extrasPendentes;
+  const principal = plano ? "PLANO" : "BANHO";
+  const conferir = pagamento.texto === "A CONFERIR" || pagamento.saldo == null || valorBase == null || saldoBase == null || extrasAtivos.some(e => statusExtraComprovante(e) === "A confirmar");
+  const cancelado = pagamento.texto === "CANCELADO";
+  const statusPrincipal = conferir ? "A CONFERIR" : cancelado ? "CANCELADO" : Math.round(Number(saldoBase) * 100) === 0 ? "PAGO" : recebidoBase > 0 || (pagamento.credito ?? 0) > 0 ? "PARCIAL" : "PENDENTE";
+  const statusFinal = conferir ? "VALORES A CONFERIR" : cancelado ? "CANCELADO" : Math.round(Number(pagamento.saldo) * 100) === 0 ? "TOTALMENTE PAGO" : statusPrincipal === "PAGO" && extrasPendentes > 0 ? "APENAS EXTRAS PENDENTES" : "TOTAL A RECEBER";
   const dados = `
-    <div class="linha"><span class="rotulo">Tutor</span><span class="valor">${nome(agendamento.tutorNome || "Tutor não informado")}</span></div>
-    <div class="linha"><span class="rotulo">Pet</span><span class="valor">${nome(agendamento.petNome || "Pet")}</span></div>
-    <div class="linha"><span class="rotulo">Data</span><span class="valor">${nome(formatarDataLocal(agendamento.data))}</span></div>
-    <div class="linha"><span class="rotulo">Horário</span><span class="valor">${nome(formatarHorario(agendamento.horario))}</span></div>
-    <hr class="separador" />
     <div class="nome-pet">${nome(agendamento.petNome || "Pet")}</div>
-    <div>${nome(servicoNome)}</div>
-    ${plano ? `<div class="detalhe">Plano ${nome(agendamento.plano || "")} ${agendamento.ciclo !== null ? `• Ciclo ${agendamento.ciclo}` : ""}</div>` : `<div class="detalhe">Atendimento avulso</div>`}
-    ${identificacao ? `<div class="detalhe">${nome(identificacao)}</div>` : ""}
+    <div>Tutor: ${nome(agendamento.tutorNome || "Tutor não informado")}</div>
+    <div>${nome(formatarDataLocal(agendamento.data))} às ${nome(formatarHorario(agendamento.horario))}</div>
     <hr class="separador" />
-    <div class="linha"><span class="rotulo">VALOR BASE</span><span class="valor">${nome(valorComprovante(valorBase))}</span></div>
-    <div class="etiqueta" style="text-align:center">${plano ? "TOTAL DO CICLO COM EXTRAS" : "TOTAL DO ATENDIMENTO COM EXTRAS"}</div>
-    <div class="montante">${nome(valorComprovante(valor))}</div>
-    <div class="linha"><span class="rotulo">VALORES JÁ PAGOS DO PRINCIPAL</span><span class="valor">${nome(valorComprovante(recebidoBase))}</span></div>
-    <div class="linha"><span class="rotulo">CRÉDITO AVULSO REGISTRADO</span><span class="valor">${nome(formatarValor(pagamento.credito ?? 0))}</span></div>
-    <div class="linha"><span class="rotulo">${plano ? "SALDO DO PRINCIPAL" : "SALDO DO ATENDIMENTO"}</span><span class="valor">${nome(valorComprovante(saldoBase === undefined ? (pagamento.pago ? 0 : valorBase) : saldoBase))}</span></div>
-    ${extrasAtivos.map(extra => `<div class="linha"><span class="rotulo">Extra: ${nome(extra.nome_servico)} (${nome(statusExtraComprovante(extra))})</span><span class="valor">${nome(formatarValor(extra.valor))}</span></div>`).join("")}
-    <div class="linha"><span class="rotulo">EXTRAS RECEBIDOS</span><span class="valor">${nome(formatarValor(extrasRecebidos))}</span></div>
-    <div class="linha"><span class="rotulo">EXTRAS PENDENTES</span><span class="valor">${nome(formatarValor(extrasPendentes))}</span></div>
-    <div class="linha"><span class="rotulo">RECEBIDO TOTAL</span><span class="valor">${nome(valorComprovante(pagamento.recebido ?? (pagamento.pago ? valor : 0)))}</span></div>
-    <div class="linha"><span class="rotulo">SALDO TOTAL</span><span class="valor">${nome(valorComprovante(pagamento.saldo === undefined ? (pagamento.pago ? 0 : valor) : pagamento.saldo))}</span></div>
-    <div class="pagamento"><strong>${pagamento.pago ? "PAGO" : "PENDENTE / A CONFERIR"}</strong>${pagamento.pago && pagamento.forma ? `<span>${nome(pagamento.forma)}</span>` : ""}</div>
-    ${plano ? `<div class="observacao">O valor indicado refere-se ao ciclo completo do plano, não apenas ao banho desta data.${valor === null || valor === undefined ? " Confira o valor total do plano no cadastro antes de cobrar." : ""}</div>` : ""}`;
+    <strong>${nome(servicoNome)}</strong>
+    ${plano ? `<div>Plano ${nome(agendamento.plano || "")} ${agendamento.ciclo !== null ? `• Ciclo ${agendamento.ciclo}` : ""}</div>` : `<div>Atendimento avulso</div>`}
+    ${identificacao ? `<div class="detalhe">${nome(identificacao)}</div>` : ""}
+    <div class="linha"><span class="rotulo">${plano ? "Valor do plano" : "Valor do banho"}</span><span class="valor">${nome(valorComprovante(valorBase))}</span></div>
+    <strong>${principal} ${statusPrincipal}</strong>${pagamento.forma ? ` • ${nome(pagamento.forma)}` : ""}
+    ${statusPrincipal === "PARCIAL" || statusPrincipal === "PENDENTE" ? `<div class="linha"><span>Saldo do principal</span><span class="valor">${nome(valorComprovante(saldoBase))}</span></div>` : ""}
+    ${extrasAtivos.length ? `<hr class="separador" /><strong>SERVIÇOS EXTRAS</strong>${extrasAtivos.map(extra => `<div class="linha"><span>${nome(extra.nome_servico)}</span><span class="valor">${nome(formatarValor(extra.valor))}</span></div><div class="detalhe"><strong>${nome(statusExtraComprovante(extra).toUpperCase())}</strong></div>`).join("")}` : ""}
+    <hr class="separador" />
+    <div class="linha"><span>Total geral</span><span class="valor">${nome(valorComprovante(valor))}</span></div>
+    <div class="linha"><span>Valor recebido</span><span class="valor">${nome(valorComprovante(pagamento.recebido))}</span></div>
+    ${(pagamento.credito ?? 0) !== 0 ? `<div class="linha"><span>Crédito avulso</span><span class="valor">${nome(formatarValor(pagamento.credito ?? 0))}</span></div>` : ""}
+    <hr class="separador" />
+    <div class="pagamento"><strong>${statusFinal}</strong>${conferir || cancelado ? "" : `<div class="montante">${nome(valorComprovante(pagamento.saldo))}</div>`}</div>
+    ${conferir ? `<div class="observacao">Confira os registros antes de cobrar.</div>` : ""}
+    ${plano ? `<div class="observacao">Valor referente ao ciclo completo.</div>` : ""}`;
   documentoComprovante(dados, "COMPROVANTE DE ATENDIMENTO");
 }
 
@@ -564,6 +561,7 @@ function imprimirComprovanteGrupo(
     for (const extra of extras) {
       extrasContabilizados.add(extra.id);
       totalGeral += Number(extra.valor);
+      if (statusExtraComprovante(extra) === "A confirmar") faltamValores = true;
       if (extraRecebimentoConfirmado(extra)) totalPago += Number(extra.valor);
       else totalPendente += Number(extra.valor);
     }
@@ -574,9 +572,9 @@ function imprimirComprovanteGrupo(
       <div class="detalhe">${nome(tipo)}</div>
       ${item.identificacao ? `<div class="detalhe">${nome(item.identificacao)}</div>` : ""}
       <div class="linha"><span class="rotulo">${item.plano ? "Total do ciclo" : "Valor"}</span><span class="valor"><strong>${nome(valorComprovante(item.valor))}</strong></span></div>
-      <div class="detalhe"><strong>${item.pago ? "PAGO" : "PENDENTE"}</strong>${item.pago && item.forma ? ` • ${nome(item.forma)}` : ""}</div>
+      <div class="detalhe"><strong>${nome(item.texto === "A CONFERIR" || item.texto === "CANCELADO" || item.saldo == null ? (item.texto === "CANCELADO" ? "CANCELADO" : "A CONFERIR") : `${item.plano ? "PLANO" : "BANHO"} ${Math.round(item.saldo * 100) === 0 ? "PAGO" : (item.recebido ?? 0) > 0 || (item.credito ?? 0) > 0 ? "PARCIAL" : "PENDENTE"}`)}</strong>${item.forma ? ` • ${nome(item.forma)}` : ""}</div>
       ${repetido ? `<div class="observacao">Mesmo ciclo: valor contabilizado uma única vez.</div>` : ""}
-      ${extras.map(extra => `<div class="detalhe">Extra: ${nome(extra.nome_servico)} • ${nome(statusExtraComprovante(extra))} • ${nome(formatarValor(extra.valor))}</div>`).join("")}
+      ${extras.length ? `<strong>SERVIÇOS EXTRAS</strong>${extras.map(extra => `<div class="linha"><span>${nome(extra.nome_servico)}</span><span class="valor">${nome(formatarValor(extra.valor))}</span></div><div class="detalhe"><strong>${nome(statusExtraComprovante(extra).toUpperCase())}</strong></div>`).join("")}` : ""}
     </div>`;
   }).join("");
   const dados = `
@@ -590,9 +588,9 @@ function imprimirComprovanteGrupo(
     <div class="linha"><span class="rotulo">VALORES JÁ PAGOS</span><span class="valor"><strong>${formatarValor(totalPago)}</strong></span></div>
     <div class="linha"><span class="rotulo">CRÉDITO AVULSO REGISTRADO</span><span class="valor"><strong>${formatarValor(totalCredito)}</strong></span></div>
     <div class="linha"><span class="rotulo">TOTAL GERAL</span><span class="valor"><strong>${faltamValores ? "A CONFERIR" : formatarValor(totalGeral)}</strong></span></div>
-    <div class="etiqueta" style="text-align:center;margin-top:10px">TOTAL PENDENTE${faltamValores ? " CONHECIDO" : ""}</div>
-    <div class="montante">${formatarValor(totalPendente)}</div>
-    ${faltamValores ? `<div class="observacao"><strong>ATENÇÃO:</strong> Há valores de ciclos/serviços a conferir. O total acima está incompleto; não utilize como valor final de cobrança.</div>` : ""}
+    <div class="etiqueta" style="text-align:center;margin-top:10px">${faltamValores ? "VALORES A CONFERIR" : Math.round(totalPendente * 100) === 0 ? "TOTALMENTE PAGO" : "TOTAL A RECEBER"}</div>
+    <div class="montante">${faltamValores ? "A CONFERIR" : formatarValor(totalPendente)}</div>
+    ${faltamValores ? `<div class="observacao"><strong>ATENÇÃO:</strong> Há valores de ciclos/serviços a conferir. Não utilize este comprovante como valor final de cobrança.</div>` : ""}
     <div class="observacao">Planos: os valores são referentes ao ciclo completo e cada ciclo identificado é somado apenas uma vez.</div>`;
   documentoComprovante(dados, "COMPROVANTE CONJUNTO");
 }
@@ -613,7 +611,7 @@ export default function AgendaPage() {
   const [renovacao, setRenovacao] = useState<Agendamento | null>(null);
   const [renovacoesGrupo, setRenovacoesGrupo] = useState<Agendamento[]>([]);
   const [dataInicioRenovacao, setDataInicioRenovacao] = useState("");
-  const [horarioRenovacao, setHorarioRenovacao] = useState("08:30");
+  const [horarioRenovacao, setHorarioRenovacao] = useState(HORARIO_MANHA);
   const [salvandoRenovacao, setSalvandoRenovacao] = useState(false);
   const [erroExtra, setErroExtra] = useState("");
   const [carregando, setCarregando] = useState(true);
@@ -632,7 +630,7 @@ export default function AgendaPage() {
     useState<Frequencia>("Avulso");
   const [servicoSelecionado, setServicoSelecionado] = useState("");
   const [dataAgendamento, setDataAgendamento] = useState("");
-  const [horarioAgendamento, setHorarioAgendamento] = useState("08:30");
+  const [horarioAgendamento, setHorarioAgendamento] = useState(HORARIO_MANHA);
   const [observacoes, setObservacoes] = useState("");
   const [valorAgendamento, setValorAgendamento] = useState("");
   const [salvando, setSalvando] = useState(false);
@@ -784,7 +782,7 @@ export default function AgendaPage() {
   }
 
   function obterTurno(horario: string | null): Turno {
-    return formatarHorario(horario) < "13:00" ? "Manhã" : "Tarde";
+    return formatarHorario(horario) < HORARIO_TARDE ? "Manhã" : "Tarde";
   }
 
   function ehPlano(agendamento: Agendamento) {
@@ -796,10 +794,14 @@ export default function AgendaPage() {
     );
   }
 
-  function obterPagamentoDoCiclo(agendamento: Agendamento) {
-    const grupo = ehPlano(agendamento)
+  function agendamentosDaCobranca(agendamento: Agendamento) {
+    return ehPlano(agendamento)
       ? agendamentos.filter(item => ehPlano(item) && item.pet_id === agendamento.pet_id && item.ciclo === agendamento.ciclo)
       : [agendamento];
+  }
+
+  function obterPagamentoDoCiclo(agendamento: Agendamento) {
+    const grupo = agendamentosDaCobranca(agendamento);
     const extras = extrasComprovantes.filter(extra => grupo.some(item => item.id === extra.agendamento_id));
     const resumo = ehPlano(agendamento)
       ? resumirCiclo(grupo, pagamentosPlanos, conversoes, parcelas, extras, atendimentos)
@@ -844,14 +846,14 @@ export default function AgendaPage() {
     setRenovacoesGrupo(unicos);
     setRenovacao(primeiro);
     setDataInicioRenovacao(adicionarDias(primeiro.data, primeiro.plano === "Quinzenal" ? 14 : 7));
-    setHorarioRenovacao(formatarHorario(primeiro.horario) < "13:00" ? "08:30" : "13:00");
+    setHorarioRenovacao(horarioPadrao(formatarHorario(primeiro.horario)));
   }
 
   async function confirmarRenovacao() {
     if (!renovacao || salvandoRenovacao || !perfilUsuario) return;
     const selecionados = renovacoesGrupo.length ? renovacoesGrupo : [renovacao];
     if (!selecionados.every(podeRenovarCiclo)) { alert("Conclua os banhos dos ciclos atuais antes de renovar."); return; }
-    if (!dataValida(dataInicioRenovacao) || !["08:30", "13:00"].includes(horarioRenovacao)) {
+    if (!dataValida(dataInicioRenovacao) || ![HORARIO_MANHA, HORARIO_TARDE].includes(horarioRenovacao)) {
       alert("Informe data e turno válidos."); return;
     }
     const planos = selecionados.map(ag => ({
@@ -956,21 +958,11 @@ export default function AgendaPage() {
       (ehPlano(ag) ? `Serão atualizados ${registros.length} banhos deste ciclo.` : "Será atualizado este agendamento.") + aviso)) return false;
     setSalvandoValor(true);
     try {
-      if (ehPlano(ag)) {
-        const { error } = await supabase.rpc("corrigir_valor_ciclo_agrominas", {
-          p_agendamento_id: ag.id, p_valor: valor,
-        });
-        if (error) throw error;
-        return true;
-      }
-      const ids = registros.map(a => a.id);
-      const resposta = await supabase.from("agendamentos")
-        .update({ valor_total: valor }).in("id", ids).select("id");
-      if (resposta.error) throw resposta.error;
-      if (resposta.data?.length !== ids.length) throw new Error("Nem todos os registros foram confirmados. Atualize a Agenda e confira os valores.");
-      const conjunto = new Set(ids);
-      setAgendamentos(anteriores => anteriores.map(a =>
-        conjunto.has(a.id) ? { ...a, valor_total: valor } : a));
+      const { error } = await supabase.rpc(
+        ehPlano(ag) ? "corrigir_valor_ciclo_agrominas" : "corrigir_valor_avulso_agrominas",
+        { p_agendamento_id: ag.id, p_valor: valor },
+      );
+      if (error) throw new Error(error.message);
       return true;
     } catch (erro: unknown) {
       console.error("Erro ao corrigir valor:", erro);
@@ -1042,7 +1034,7 @@ export default function AgendaPage() {
     setFrequenciaAgendamento("Avulso");
     setServicoSelecionado("");
     setDataAgendamento(data || dataSelecionada);
-    setHorarioAgendamento("08:30");
+    setHorarioAgendamento(HORARIO_MANHA);
     setObservacoes("");
     setValorAgendamento("");
     setModoReagendamento("unico");
@@ -1198,7 +1190,7 @@ export default function AgendaPage() {
     ? cicloIdentificado.map(a => ({
         agendamento: a,
         novaData: adicionarDias(a.data, diferencaDias(banhoEditado.data, dataAgendamento)),
-        novoHorario: formatarHorario(horarioAgendamento),
+        novoHorario: horarioPadrao(formatarHorario(horarioAgendamento)),
       })) : [];
   const cicloTemConcluidos = alteracoesCiclo.some(a => estaConcluido(a.agendamento));
 
@@ -1267,7 +1259,9 @@ export default function AgendaPage() {
       const dadosBase = {
         pet_id: petSelecionado,
         servico_id: servicoSelecionado || null,
-        horario: formatarHorario(horarioAgendamento),
+        horario: agendamentoSelecionado?.data === dataAgendamento
+          ? formatarHorario(horarioAgendamento)
+          : horarioPadrao(formatarHorario(horarioAgendamento)),
         status: agendamentoSelecionado
           ? agendamentoSelecionado.status || "Agendado"
           : "Agendado",
@@ -1712,8 +1706,8 @@ export default function AgendaPage() {
     type Texto = { texto: string; cor: string; fonte: string; fundo?: string };
     type Cartao = { linhas: Texto[]; altura: number; extras: number };
     const turnos: { titulo: string; horario: string; cards: Cartao[] }[] = [
-      { titulo: "MANHÃ", horario: "08:30", cards: [] },
-      { titulo: "TARDE", horario: "13:00", cards: [] },
+      { titulo: "MANHÃ", horario: HORARIO_MANHA, cards: [] },
+      { titulo: "TARDE", horario: HORARIO_TARDE, cards: [] },
     ];
     const quebrar = (texto: string, fonte: string) => {
       medida.font = fonte;
@@ -1814,10 +1808,8 @@ export default function AgendaPage() {
 
   function renderPetDoGrupo(agendamento: Agendamento) {
     const extrasDoBanho = extrasComprovantes.filter(e => e.agendamento_id === agendamento.id && !cobrancaCancelada(e.pagamento_status));
-    const agendamentosDaCobranca = ehPlano(agendamento)
-      ? agendamentos.filter(item => item.pet_id === agendamento.pet_id && item.ciclo === agendamento.ciclo)
-      : [agendamento];
-    const extrasDaCobranca = extrasComprovantes.filter(extra => agendamentosDaCobranca.some(item => item.id === extra.agendamento_id));
+    const cobranca = agendamentosDaCobranca(agendamento);
+    const extrasDaCobranca = extrasComprovantes.filter(extra => cobranca.some(item => item.id === extra.agendamento_id));
     const concluido = estaConcluido(agendamento);
     const cancelado = estaCancelado(agendamento);
     const pagamento = ehAdmin ? obterPagamentoDoCiclo(agendamento) : null;
@@ -2016,11 +2008,9 @@ export default function AgendaPage() {
                   grupo.agendamentos.filter(a => !estaCancelado(a)).map((agendamento) => {
                     const pagamento = obterPagamentoDoCiclo(agendamento);
                     const plano = Boolean(agendamento.plano && agendamento.plano !== "Avulso");
-                    const agendamentosDaCobranca = plano
-                      ? agendamentos.filter(item => item.pet_id === agendamento.pet_id && item.ciclo === agendamento.ciclo)
-                      : [agendamento];
-                    const extrasDaCobranca = extrasComprovantes.filter(extra => agendamentosDaCobranca.some(item => item.id === extra.agendamento_id)
-                      && extra.pagamento_status.trim().toLowerCase() !== "cancelado" && extra.pagamento_status.trim().toLowerCase() !== "cancelada");
+                    const cobranca = agendamentosDaCobranca(agendamento);
+                    const extrasDaCobranca = extrasComprovantes.filter(extra => cobranca.some(item => item.id === extra.agendamento_id)
+                      && !cobrancaCancelada(extra.pagamento_status));
                     const extrasRecebidos = extrasDaCobranca.filter(extraRecebimentoConfirmado)
                       .reduce((total, extra) => total + Number(extra.valor), 0);
                     const extrasPendentes = extrasDaCobranca.filter(extra => !extraRecebimentoConfirmado(extra))
@@ -2035,7 +2025,7 @@ export default function AgendaPage() {
                       credito: pagamento.credito,
                       saldo: pagamento.saldo === null ? null : pagamento.saldo - extrasPendentes,
                       texto: pagamento.texto,
-                      extras: extrasComprovantes.filter(extra => extra.agendamento_id === agendamento.id),
+                      extras: extrasDaCobranca,
                       pago: pagamento.pago,
                       forma: pagamento.forma,
                       plano,
@@ -2098,14 +2088,13 @@ export default function AgendaPage() {
   ];
 
   return (
-    <main className="min-h-screen bg-[#f3f8f5]">
+    <main className="ag-page min-h-screen">
       <div className="flex min-h-screen">
         <MenuLateral />
 
-        <section className="min-w-0 flex-1 p-4 md:p-8">
-          <div className="mb-8 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+        <section className="ag-content min-w-0 flex-1 p-4 md:p-8">
+          <div className="ag-heading mb-6 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
             <div>
-              <div className="mb-2 inline-flex items-center gap-2 rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold tracking-wide text-emerald-800">🐾 SPA PET AGROMINAS</div>
               <h2 className="text-3xl font-extrabold tracking-tight text-emerald-950">
                 Agenda
               </h2>
@@ -2129,7 +2118,7 @@ export default function AgendaPage() {
           </div>
 
           <div className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-4">
-            {indicadores.map(item => <div key={item.titulo} className="rounded-2xl border border-emerald-100 bg-white p-4 shadow-sm"><p className="text-sm text-slate-600">{item.titulo}</p><p className="mt-1 text-2xl font-bold text-emerald-950">{carregando || erroCarregamento ? "—" : item.valor}</p></div>)}
+            {indicadores.map(item => <div key={item.titulo} className="ag-surface rounded-2xl bg-white p-4"><p className="text-sm text-slate-600">{item.titulo}</p><p className="mt-1 text-2xl font-bold text-emerald-950">{carregando || erroCarregamento ? "—" : item.valor}</p></div>)}
           </div>
           <div className="grid gap-6 lg:grid-cols-[330px_minmax(0,1fr)]">
             <div className="rounded-3xl border border-emerald-100 bg-white p-5 shadow-sm md:p-6">
@@ -2286,7 +2275,7 @@ export default function AgendaPage() {
                         </h4>
 
                         <p className="text-sm text-gray-500">
-                          08:30 às 12:00
+                          {HORARIO_MANHA} às 12:00
                         </p>
                       </div>
 
@@ -2317,7 +2306,7 @@ export default function AgendaPage() {
                         </h4>
 
                         <p className="text-sm text-gray-500">
-                          13:00 às 17:30
+                          {HORARIO_TARDE} às 17:30
                         </p>
                       </div>
 
@@ -2358,7 +2347,7 @@ export default function AgendaPage() {
               </label>
               <label className="text-sm font-semibold">Turno
                 <select value={horarioRenovacao} onChange={e => setHorarioRenovacao(e.target.value)} className="mt-1 w-full rounded-xl border p-2">
-                  <option value="08:30">Manhã — 08:30</option><option value="13:00">Tarde — 13:00</option>
+                  <option value={HORARIO_MANHA}>Manhã — {HORARIO_MANHA}</option><option value={HORARIO_TARDE}>Tarde — {HORARIO_TARDE}</option>
                 </select>
               </label>
             </div>
@@ -2621,8 +2610,11 @@ export default function AgendaPage() {
                   disabled={Boolean(agendamentoSelecionado && estaConcluido(agendamentoSelecionado))}
                   className="w-full rounded-xl border border-gray-300 px-4 py-3 outline-none focus:border-gray-500"
                 >
-                  <option value="08:30">08:30</option>
-                  <option value="13:00">13:00</option>
+                  {agendamentoSelecionado && horarioAgendamento !== HORARIO_MANHA && horarioAgendamento !== HORARIO_TARDE && (
+                    <option value={horarioAgendamento}>{horarioAgendamento} · horário registrado</option>
+                  )}
+                  <option value={HORARIO_MANHA}>{HORARIO_MANHA}</option>
+                  <option value={HORARIO_TARDE}>{HORARIO_TARDE}</option>
                 </select>
               </div>
 

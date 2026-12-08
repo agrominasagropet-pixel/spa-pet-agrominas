@@ -1,5 +1,7 @@
 "use client";
 
+import { HORARIO_MANHA, HORARIO_TARDE, hojeBrasilia, horarioDoTurno } from "@/lib/calendario";
+
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { paginar } from "@/lib/paginacao";
@@ -336,19 +338,7 @@ function adicionarDias(data: string, dias: number) {
   return `${ano}-${mes}-${dia}`;
 }
 
-function hojeISO() {
-  const hoje = new Date();
-
-  const ano = hoje.getFullYear();
-  const mes = String(
-    hoje.getMonth() + 1
-  ).padStart(2, "0");
-  const dia = String(
-    hoje.getDate()
-  ).padStart(2, "0");
-
-  return `${ano}-${mes}-${dia}`;
-}
+const hojeISO = hojeBrasilia;
 
 function formatarData(data: string) {
   if (!data) return "-";
@@ -371,12 +361,6 @@ function formatarMoeda(
     style: "currency",
     currency: "BRL",
   });
-}
-
-function horarioDoTurno(turno: Turno) {
-  return turno === "Tarde"
-    ? "13:30"
-    : "08:30";
 }
 
 function formatarCep(valor: string) {
@@ -2628,14 +2612,12 @@ export default function ClientesPetsPage() {
         );
 
   return (
-    <div className="min-h-screen bg-slate-50">
-      <div className="fixed inset-y-0 left-0 z-40 h-screen">
-        <MenuLateral />
-      </div>
+    <div className="ag-page flex min-h-screen">
+      <MenuLateral />
 
-      <main className="ml-0 min-h-screen pt-0 lg:ml-64">
-        <div className="border-b border-slate-200 bg-white">
-          <div className="mx-auto flex max-w-7xl items-center justify-between px-5 py-5 lg:px-8">
+      <main className="ag-content flex-1 px-4 md:px-6 md:pt-6">
+        <div className="ag-heading mx-auto max-w-7xl">
+          <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
               <p className="text-sm font-semibold text-emerald-600">
                 SPA PET AGROMINAS
@@ -2664,8 +2646,8 @@ export default function ClientesPetsPage() {
           </div>
         </div>
 
-        <div className="mx-auto max-w-7xl space-y-6 px-5 py-6 lg:px-8">
-          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <div className="mx-auto max-w-7xl space-y-6 py-6">
+          <div className="ag-surface rounded-2xl bg-white p-5">
             <div className="mb-3">
               <h2 className="font-bold text-slate-900">
                 Buscar cliente ou pet
@@ -2824,8 +2806,8 @@ export default function ClientesPetsPage() {
                                   {pet.servicos
                                     .turno ===
                                   "Tarde"
-                                    ? "🌤️ 13:30"
-                                    : "☀️ 08:30"}
+                                    ? `🌤️ ${HORARIO_TARDE}`
+                                    : `☀️ ${HORARIO_MANHA}`}
                                 </span>
                               </div>
 
@@ -3742,11 +3724,11 @@ export default function ClientesPetsPage() {
                               className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
                             >
                               <option value="Manhã">
-                                Manhã — 08:30
+                                Manhã — {HORARIO_MANHA}
                               </option>
 
                               <option value="Tarde">
-                                Tarde — 13:30
+                                Tarde — {HORARIO_TARDE}
                               </option>
                             </select>
                           </div>
@@ -3988,8 +3970,8 @@ export default function ClientesPetsPage() {
                           {pet.servicos
                             .turno ===
                           "Tarde"
-                            ? "🌤️ 13:30"
-                            : "☀️ 08:30"}
+                            ? `🌤️ ${HORARIO_TARDE}`
+                            : `☀️ ${HORARIO_MANHA}`}
                         </span>
                       </div>
 
@@ -4479,11 +4461,11 @@ export default function ClientesPetsPage() {
                     className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm outline-none focus:border-emerald-500"
                   >
                     <option value="Manhã">
-                      Manhã — 08:30
+                      Manhã — {HORARIO_MANHA}
                     </option>
 
                     <option value="Tarde">
-                      Tarde — 13:30
+                      Tarde — {HORARIO_TARDE}
                     </option>
                   </select>
                 </div>

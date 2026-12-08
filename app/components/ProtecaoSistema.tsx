@@ -46,6 +46,14 @@ export default function ProtecaoSistema({
           return;
         }
 
+        const { data: { user }, error: erroUsuario } = await supabase.auth.getUser();
+        if (!valido()) return;
+        if (erroUsuario || !user) {
+          if (pathname !== "/login") router.replace("/login");
+          setEstado({ pathname, autorizado: pathname === "/login" });
+          return;
+        }
+
         if (pathname === "/login") {
           router.replace("/");
           setEstado({ pathname, autorizado: false });
@@ -55,7 +63,7 @@ export default function ProtecaoSistema({
         const { data: perfil, error: erroPerfil } = await supabase
           .from("perfis")
           .select("nome, perfil")
-          .eq("id", session.user.id)
+          .eq("id", user.id)
           .maybeSingle();
         if (!valido()) return;
 
@@ -74,7 +82,11 @@ export default function ProtecaoSistema({
         }
 
         const perfilAtual = perfil as Perfil;
-        const paginasRestritas = ["/relatorios", "/configuracoes"];
+        if (perfilAtual.perfil !== "admin" && perfilAtual.perfil !== "operacional") {
+          setEstado({ pathname, autorizado: false });
+          return;
+        }
+        const paginasRestritas = ["/pagamentos", "/relatorios", "/configuracoes"];
         const paginaRestrita = paginasRestritas.some(
           (pagina) => pathname === pagina || pathname.startsWith(`${pagina}/`)
         );

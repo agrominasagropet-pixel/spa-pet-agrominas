@@ -1,5 +1,7 @@
 "use client";
 
+import { dataBrasilia, hojeBrasilia } from "@/lib/calendario";
+
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { useRouter } from "next/navigation";
@@ -40,13 +42,17 @@ type Conferencia = { chave: string; petId: string; ciclo: number; pet: string; t
 
 const moeda = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
-const dataISO = (valor: string | null | undefined) => (valor || "").slice(0, 10);
+const dataISO = dataBrasilia;
 
 const dataBR = (valor: string) => { const [a, m, d] = dataISO(valor).split("-"); return a && m && d ? `${d}/${m}/${a}` : "—"; };
 
-const hoje = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+const hoje = hojeBrasilia;
 
-const deslocarDias = (dias: number) => { const d = new Date(); d.setDate(d.getDate() + dias); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+const deslocarDias = (dias: number) => {
+  const data = new Date(`${hoje()}T00:00:00Z`);
+  data.setUTCDate(data.getUTCDate() + dias);
+  return data.toISOString().slice(0, 10);
+};
 
 const inicioMes = () => hoje().slice(0, 7) + "-01";
 
@@ -653,7 +659,7 @@ export default function RelatoriosPage() {
 
     const maior = Math.max(1, ...valores.map(x => x[1]));
 
-    return <div className="min-w-0 rounded-2xl border border-gray-100 bg-white p-5 shadow-sm">
+    return <div className="min-w-0 ag-surface rounded-2xl bg-white p-5">
 
       <h2 className="text-lg font-bold">{titulo}</h2>
 
@@ -691,13 +697,13 @@ export default function RelatoriosPage() {
 
   return (
 
-    <main className="min-h-screen bg-gray-50 text-gray-900">
+    <main className="ag-page min-h-screen">
 
       <div className="flex min-h-screen"><MenuLateral />
 
-        <section className="min-w-0 flex-1 p-4 md:p-8">
+        <section className="ag-content min-w-0 flex-1 p-4 md:p-8">
 
-          <header className="mb-6 flex flex-wrap items-center justify-between gap-4">
+          <header className="ag-heading mb-6 flex flex-wrap items-center justify-between gap-4">
 
             <div><p className="text-sm font-semibold text-emerald-700">AGROMINAS · Banho e Tosa</p><h1 className="mt-1 text-3xl font-bold">Relatórios</h1><p className="mt-1 text-sm text-gray-500">Acompanhe separadamente os pagamentos recebidos e os serviços realizados.</p></div>
 
