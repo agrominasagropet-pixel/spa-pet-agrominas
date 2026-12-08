@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import { cobrancaCancelada, conferirConversoes, podeCancelarCobrancaComum } from "@/lib/conferencia-financeira";
-import { centavos, extraRecebimentoConfirmado, resumirAvulso, resumirCiclo, validarRecebimentoLegado } from "@/lib/financeiro";
+import { centavos, valorBaseCiclo, type ReajusteCiclo, extraRecebimentoConfirmado, resumirAvulso, resumirCiclo, validarRecebimentoLegado } from "@/lib/financeiro";
 import MenuLateral from "@/app/components/MenuLateral";
 type ConversaoPlano = { id: string; pet_id: string; agendamento_avulso_id: string; atendimento_original_id: string; ciclo: number; plano_destino: string; valor_plano: number; credito_avulso: number };
 type ParcelaPlano = { id: string; conversao_id: string; valor: number; forma_pagamento: string; data_pagamento: string };
@@ -25,6 +25,7 @@ type Agendamento = {
   ciclo: number | null;
   numero_banho: number | null;
   valor_total: number | null;
+  reajuste_ciclo?: ReajusteCiclo | null;
   pagamento_status: string | null;
   forma_pagamento_plano: string | null;
   servico_nome: string | null;
@@ -219,7 +220,7 @@ export default function PagamentosPage() {
         ),
         buscarTodos<Agendamento>(
           "agendamentos",
-          "id,pet_id,data,status,plano,ciclo,numero_banho,valor_total,pagamento_status,forma_pagamento_plano,servico_nome",
+          "id,pet_id,data,status,plano,ciclo,numero_banho,valor_total,reajuste_ciclo,pagamento_status,forma_pagamento_plano,servico_nome",
           "data"
         ),
         buscarTodos<Atendimento>(
@@ -353,13 +354,6 @@ export default function PagamentosPage() {
       const ativo = grupo.some(
         (a) => !cancelado(a.status)
       );
-      const valores = [
-        ...new Set(
-          grupo
-            .map((a) => valorValido(a.valor_total))
-            .filter((v): v is number => v !== null)
-        ),
-      ];
       const info = identificar(primeiro.pet_id);
       const conversao = conversoesCiclo.get(chave);
       const extrasCiclo = extrasDoCiclo(grupo);
@@ -432,8 +426,8 @@ export default function PagamentosPage() {
               ?.forma_pagamento_plano || "",
           observacao: pagoNaAgenda
             ? "Marcado como pago na Agenda, mas sem registro financeiro. Confira antes de cobrar."
-            : valores.length > 1
-            ? "Os banhos do ciclo possuem valores diferentes."
+            : valorBaseCiclo(grupo) === null
+            ? "Os valores dos banhos precisam de conferência."
             : undefined,
         });
       }

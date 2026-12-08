@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { paginar } from "@/lib/paginacao";
-import { resumirCiclo, type AtendimentoFinanceiro, type ExtraFinanceiro, type RecebimentoPlano, type ConversaoFinanceira, type ParcelaConversao } from "@/lib/financeiro";
+import { centavos, resumirCiclo, valorMonetarioCadastro as valorNumerico, type ReajusteCiclo, type AtendimentoFinanceiro, type ExtraFinanceiro, type RecebimentoPlano, type ConversaoFinanceira, type ParcelaConversao } from "@/lib/financeiro";
 import MenuLateral from "@/app/components/MenuLateral";
 
 type Frequencia = "Avulso" | "Quinzenal" | "Mensal";
@@ -88,6 +88,7 @@ type AgendamentoBanco = {
   pagamento_status: string | null;
   forma_pagamento_plano: string | null;
   valor_total: number | null;
+  reajuste_ciclo?: ReajusteCiclo | null;
 };
 type ExtraFinanceiroCadastro = ExtraFinanceiro & { id: string; agendamento_id: string };
 type AtendimentoFinanceiroCadastro = AtendimentoFinanceiro & { agendamento_id: string | null };
@@ -331,23 +332,12 @@ function formatarData(data: string) {
 function formatarMoeda(
   valor: string | number | null | undefined
 ) {
-  const numero = Number(valor || 0);
+  const numero = typeof valor === "string" ? valorNumerico(valor) : valor ?? 0;
 
   return numero.toLocaleString("pt-BR", {
     style: "currency",
     currency: "BRL",
   });
-}
-
-function valorNumerico(valor: string) {
-  if (!valor) return 0;
-
-  const limpo = valor
-    .replace(/\./g, "")
-    .replace(",", ".")
-    .replace(/[^\d.-]/g, "");
-
-  return Number(limpo) || 0;
 }
 
 function horarioDoTurno(turno: Turno) {
@@ -981,7 +971,7 @@ export default function ClientesPetsPage() {
           error: erroAgendamentos,
         } = await paginar((inicio, fim) => supabase
           .from("agendamentos")
-          .select("*")
+          .select("*,reajuste_ciclo")
           .in("pet_id", idsPets)
           .order("data", {
             ascending: true,
@@ -1601,6 +1591,8 @@ export default function ClientesPetsPage() {
       );
     }
 
+    const cadastroOriginal = clientes.find(cliente => cliente.id === clienteEditandoId);
+
     // Identifica somente a passagem de Avulso para um plano, antes de salvar.
     const mudancasDePlano = new Map<string, { ciclo: number; pet: Pet }>();
 
@@ -1809,6 +1801,11 @@ export default function ClientesPetsPage() {
           pet
         );
       } else {
+        const original = cadastroOriginal?.pets.find(item => item.id === pet.id);
+        if (!original) throw new Error(`Reabra o cadastro para atualizar ${pet.nome}.`);
+        const precoOriginal = original.servicos.valorTotal === "" ? null : valorNumerico(original.servicos.valorTotal);
+        const { valor_total: precoNovo, ...outrosDados } = dadosPet;
+        const alterouPreco = precoNovo !== precoOriginal;
         const novoPlano = mudancasDePlano.get(pet.id);
         let idsCriados: string[] = [];
 
@@ -1819,16 +1816,19 @@ export default function ClientesPetsPage() {
           );
         }
 
-        const { error } =
-          await supabase
-            .from("pets")
-            .update(
-              dadosPet
-            )
-            .eq(
-              "id",
-              pet.id
-            );
+        let atualizacao = supabase.from("pets").update(outrosDados).eq("id", pet.id);
+        if (novoPlano) {
+          atualizacao = precoOriginal === null
+            ? atualizacao.is("valor_total", null)
+            : atualizacao.eq("valor_total", precoOriginal);
+        }
+        const { error } = alterouPreco
+          ? await supabase.rpc("salvar_reajuste_pet_agrominas", {
+              p_pet: pet.id,
+              p_valor_anterior: precoOriginal,
+              p_dados: dadosPet,
+            })
+          : await atualizacao.select("id").single();
 
         if (error) {
           if (idsCriados.length) {
@@ -1838,7 +1838,9 @@ export default function ClientesPetsPage() {
               .in("id", idsCriados);
             if (erroLimpeza) console.error("Falha ao desfazer novo ciclo:", erroLimpeza);
           }
-          throw error;
+          throw new Error(error.code === "PGRST116"
+            ? `O cadastro de ${pet.nome} mudou. Reabra a edição e tente novamente.`
+            : error.message);
         }
       }
     }
@@ -1923,11 +1925,11 @@ export default function ClientesPetsPage() {
       }
 
       if (
-        !pet.servicos
-          .valorTotal
+        !pet.servicos.valorTotal.trim()
+        || centavos(valorNumerico(pet.servicos.valorTotal)) === null
       ) {
         alert(
-          `Informe o valor do serviço/plano do pet ${pet.nome}.`
+          `Informe um valor válido para o serviço/plano do pet ${pet.nome}, com até duas casas decimais.`
         );
 
         return;
@@ -2388,9 +2390,9 @@ export default function ClientesPetsPage() {
       return;
     }
 
-    if (!valorRenovacao) {
+    if (!valorRenovacao.trim() || centavos(valorNumerico(valorRenovacao)) === null) {
       alert(
-        "Informe o valor do novo ciclo."
+        "Informe um valor válido para o novo ciclo."
       );
 
       return;

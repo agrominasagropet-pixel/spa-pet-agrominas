@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 
 import { supabase } from "@/lib/supabase";
 import { cobrancaCancelada, conferirConversoes } from "@/lib/conferencia-financeira";
-import { extraRecebimentoConfirmado, resumirAvulso, resumirCiclo } from "@/lib/financeiro";
+import { extraRecebimentoConfirmado, valorBaseCiclo, type ReajusteCiclo, resumirAvulso, resumirCiclo } from "@/lib/financeiro";
 
 import MenuLateral from "@/app/components/MenuLateral";
 
@@ -16,7 +16,7 @@ type ParcelaPlano = { id: string; conversao_id: string; valor: number; forma_pag
 
 type Atendimento = { id: string; agendamento_id: string | null; pet_id: string | null; data: string; data_pagamento: string | null; valor: number | null; forma_pagamento: string | null };
 
-type Agendamento = { id: string; pet_id: string; data: string; status: string | null; servico_nome: string | null; observacoes: string | null; valor_total: number | null; plano: string | null; ciclo: number | null; numero_banho: number | null; pagamento_status: string | null; forma_pagamento_plano: string | null };
+type Agendamento = { id: string; pet_id: string; data: string; status: string | null; servico_nome: string | null; observacoes: string | null; valor_total: number | null; reajuste_ciclo?: ReajusteCiclo | null; plano: string | null; ciclo: number | null; numero_banho: number | null; pagamento_status: string | null; forma_pagamento_plano: string | null };
 
 type PagamentoPlano = { id: string; pet_id: string; ciclo: number; valor: number; forma_pagamento: string | null; data_pagamento: string | null };
 
@@ -266,7 +266,7 @@ export default function RelatoriosPage() {
 
         buscarTodos<Atendimento>("atendimentos", "id,agendamento_id,pet_id,data,data_pagamento,valor,forma_pagamento", "data"),
 
-        buscarTodos<Agendamento>("agendamentos", "id,pet_id,data,status,servico_nome,observacoes,valor_total,plano,ciclo,numero_banho,pagamento_status,forma_pagamento_plano", "data"),
+        buscarTodos<Agendamento>("agendamentos", "id,pet_id,data,status,servico_nome,observacoes,valor_total,reajuste_ciclo,plano,ciclo,numero_banho,pagamento_status,forma_pagamento_plano", "data"),
 
         buscarTodos<PagamentoPlano>("pagamentos_planos", "id,pet_id,ciclo,valor,forma_pagamento,data_pagamento", "data_pagamento"),
 
@@ -448,11 +448,11 @@ export default function RelatoriosPage() {
 
         const n = nomesPet(primeiro.pet_id);
 
-        const valores = [...new Set(grupo.map(a => numero(a.valor_total)).filter(v => v > 0))];
+        const valorBase = valorBaseCiclo(grupo);
 
         const formas = [...new Set(grupo.map(a => (a.forma_pagamento_plano || "").trim()).filter(Boolean))];
 
-        conferencias.push({ chave, petId: primeiro.pet_id, ciclo: primeiro.ciclo!, ...n, plano: primeiro.plano || "Plano", valor: valores[0] || 0, forma: formas.length === 1 ? formas[0] : "", inicio: primeiro.data, divergente: valores.length > 1 || formas.length > 1 });
+        conferencias.push({ chave, petId: primeiro.pet_id, ciclo: primeiro.ciclo!, ...n, plano: primeiro.plano || "Plano", valor: (valorBase ?? 0) / 100, forma: formas.length === 1 ? formas[0] : "", inicio: primeiro.data, divergente: valorBase === null || formas.length > 1 });
 
       }
 

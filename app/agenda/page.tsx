@@ -4,7 +4,7 @@ import { ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { associarDadosAgenda, CAMPOS_PETS_AGENDA, confirmarLeituraAgenda, ErroLeituraAgenda } from "@/lib/agenda-dados";
 import { paginar } from "@/lib/paginacao";
-import { extraRecebimentoConfirmado, resumirCiclo, resumirAvulso, type ConversaoFinanceira, type ParcelaConversao } from "@/lib/financeiro";
+import { extraRecebimentoConfirmado, resumirCiclo, resumirAvulso, valorBaseCiclo, type ReajusteCiclo, type ConversaoFinanceira, type ParcelaConversao } from "@/lib/financeiro";
 import { cobrancaCancelada } from "@/lib/conferencia-financeira";
 import MenuLateral from "@/app/components/MenuLateral";
 
@@ -62,6 +62,7 @@ type Agendamento = {
   status: string | null;
   observacoes: string | null;
   valor_total: number | null;
+  reajuste_ciclo?: ReajusteCiclo | null;
   servico_nome: string | null;
   plano: string | null;
   numero_banho: number | null;
@@ -684,10 +685,13 @@ export default function AgendaPage() {
         paginar<Agendamento>((inicio, fim) => supabase
           .from("agendamentos")
           .select(
-            "id, pet_id, servico_id, data, horario, status, observacoes, valor_total, servico_nome, plano, numero_banho, ciclo, pagamento_status, forma_pagamento_plano"
+            administrador
+              ? "id, pet_id, servico_id, data, horario, status, observacoes, valor_total, servico_nome, plano, numero_banho, ciclo, pagamento_status, forma_pagamento_plano, reajuste_ciclo"
+              : "id, pet_id, servico_id, data, horario, status, observacoes, valor_total, servico_nome, plano, numero_banho, ciclo, pagamento_status, forma_pagamento_plano"
           )
           .order("data")
-          .order("horario").order("id").range(inicio, fim), "agendamentos"),
+          .order("horario").order("id").range(inicio, fim)
+          .overrideTypes<Agendamento[], { merge: false }>(), "agendamentos"),
         administrador
           ? paginar<Atendimento>((inicio, fim) => supabase
               .from("atendimentos")
@@ -790,7 +794,7 @@ export default function AgendaPage() {
 
   function obterPagamentoDoCiclo(agendamento: Agendamento) {
     const grupo = ehPlano(agendamento)
-      ? agendamentos.filter(item => item.pet_id === agendamento.pet_id && item.ciclo === agendamento.ciclo)
+      ? agendamentos.filter(item => ehPlano(item) && item.pet_id === agendamento.pet_id && item.ciclo === agendamento.ciclo)
       : [agendamento];
     const extras = extrasComprovantes.filter(extra => grupo.some(item => item.id === extra.agendamento_id));
     const resumo = ehPlano(agendamento)
@@ -803,6 +807,12 @@ export default function AgendaPage() {
       texto: textos[resumo.estado],
       saldo: resumo.estado === "conferir" ? null : resumo.saldo,
     };
+  }
+
+  function valorParaRenovar(ag: Agendamento) {
+    const ciclo = agendamentos.filter(item => ehPlano(item) && item.pet_id === ag.pet_id && item.ciclo === ag.ciclo);
+    const base = valorBaseCiclo(ciclo);
+    return base === null ? null : base / 100;
   }
 
   // Renovação manual, atômica no banco, sem alterar o histórico dos ciclos anteriores.
@@ -868,7 +878,8 @@ export default function AgendaPage() {
         const primeiro = agendamentos.find(a => a.pet_id === item.ag.pet_id && a.ciclo === item.ag.ciclo && a.numero_banho === 1);
         const servicoBase = primeiro?.servico_nome || item.ag.servico_nome ||
           servicos.find(s => s.id === item.ag.servico_id)?.nome || null;
-        const valor = primeiro?.valor_total ?? item.ag.valor_total;
+        const valor = valorParaRenovar(item.ag);
+        if (valor === null) throw new Error(`Confira o valor do ciclo de ${item.ag.petNome} antes de renovar.`);
         return item.datas.map((data, i) => ({
           pet_id: item.ag.pet_id, servico_id: item.ag.servico_id,
           servico_nome: ajustarServicoPorBanho(servicoBase, item.ag.plano, i + 1),
@@ -936,6 +947,13 @@ export default function AgendaPage() {
       (ehPlano(ag) ? `Serão atualizados ${registros.length} banhos deste ciclo.` : "Será atualizado este agendamento.") + aviso)) return false;
     setSalvandoValor(true);
     try {
+      if (ehPlano(ag)) {
+        const { error } = await supabase.rpc("corrigir_valor_ciclo_agrominas", {
+          p_agendamento_id: ag.id, p_valor: valor,
+        });
+        if (error) throw error;
+        return true;
+      }
       const ids = registros.map(a => a.id);
       const resposta = await supabase.from("agendamentos")
         .update({ valor_total: valor }).in("id", ids).select("id");
@@ -2339,7 +2357,7 @@ export default function AgendaPage() {
               {(renovacoesGrupo.length ? renovacoesGrupo : [renovacao]).map(pet => (
                 <div key={pet.pet_id} className="mb-3 border-b border-emerald-200 pb-2 last:border-0">
                   <p className="font-semibold">{pet.petNome || "Pet"} — {pet.plano} • Ciclo {Number(pet.ciclo) + 1}</p>
-                  {ehAdmin && <p className="text-sm">Valor do novo ciclo: {valorComprovante(agendamentos.find(a => a.pet_id === pet.pet_id && a.ciclo === pet.ciclo && a.numero_banho === 1)?.valor_total ?? pet.valor_total)}</p>}
+                  {ehAdmin && <p className="text-sm">Valor do novo ciclo: {valorComprovante(valorParaRenovar(pet))}</p>}
                   {dataValida(dataInicioRenovacao) && Array.from({ length: pet.plano === "Quinzenal" ? 2 : 4 }, (_, i) =>
                     adicionarDias(dataInicioRenovacao, i * (pet.plano === "Quinzenal" ? 14 : 7))).map((data, i) => (
                     <p key={data} className="text-sm">{i + 1}º banho: {formatarDataLocal(data)} às {horarioRenovacao}</p>

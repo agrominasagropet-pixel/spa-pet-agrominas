@@ -1,8 +1,11 @@
 import { cobrancaCancelada } from "./conferencia-financeira";
 
+export type ReajusteCiclo = { valor_ciclo: number; valor_banho: number };
+
 export type AgendamentoFinanceiro = {
   pet_id: string; ciclo: number | null; valor_total: number | null;
   pagamento_status: string | null; status?: string | null;
+  reajuste_ciclo?: ReajusteCiclo | null;
 };
 export type ConversaoFinanceira = {
   id: string; pet_id: string; ciclo: number; valor_plano: number; credito_avulso: number; atendimento_original_id?: string;
@@ -24,6 +27,30 @@ export function centavos(valor: number | null | undefined): number | null {
   if (valor == null || !Number.isFinite(Number(valor)) || Number(valor) < 0) return null;
   const n = Math.round(Number(valor) * 100);
   return Number.isSafeInteger(n) ? n : null;
+}
+
+export function valorMonetarioCadastro(texto: string): number {
+  const valor = texto.trim().replace(/^R\$\s*/, "");
+  if (!valor) return 0;
+  if (/^\d+(?:\.\d{1,2})?$/.test(valor)) return Number(valor);
+  if (/^(?:\d+|\d{1,3}(?:\.\d{3})+)(?:,\d{1,2})?$/.test(valor)) {
+    return Number(valor.replace(/\./g, "").replace(",", "."));
+  }
+  return Number.NaN;
+}
+
+export function valorBaseCiclo(grupo: readonly AgendamentoFinanceiro[]): number | null {
+  if (!grupo.length) return null;
+  const reajuste = grupo[0].reajuste_ciclo;
+  const valor = centavos(reajuste ? reajuste.valor_ciclo : grupo[0].valor_total);
+  if (valor === null) return null;
+  const consistente = grupo.every(banho => {
+    const registro = banho.reajuste_ciclo;
+    const esperado = reajuste ? centavos(registro?.valor_banho) : valor;
+    return esperado !== null && centavos(banho.valor_total) === esperado
+      && (reajuste ? centavos(registro?.valor_ciclo) === valor : !registro);
+  });
+  return consistente ? valor : null;
 }
 
 function formas(registros: readonly { forma_pagamento?: string | null }[]) {
@@ -64,8 +91,7 @@ export function resumirCiclo(
   const pg = pagamentos.filter(p => p.pet_id === primeiro?.pet_id && p.ciclo === primeiro?.ciclo);
   const cv = cvs[0];
   const pars = cv ? parcelas.filter(p => p.conversao_id === cv.id) : [];
-  const valores = [...new Set(grupo.map(a => centavos(a.valor_total)))];
-  const totalBase = cv ? centavos(cv.valor_plano) : valores.length === 1 ? valores[0] : null;
+  const totalBase = cv ? centavos(cv.valor_plano) : valorBaseCiclo(grupo);
   const creditoRegistrado = cv ? centavos(cv.credito_avulso) : 0;
   const atendimentoOriginal = cv && atendimentos
     ? atendimentos.find(atendimento => atendimento.id === cv.atendimento_original_id)
