@@ -1677,161 +1677,102 @@ export default function AgendaPage() {
     });
 
     const largura = 1500;
-    const margem = 42;
-    const larguraTabela = largura - margem * 2;
-    const larguras = [46, 245, 170, 180, 440, 335];
-    const titulos = ["#", "TUTOR", "PET", "PLANO / BANHO", "SERVIÇO A REALIZAR", "OBSERVAÇÕES"];
-    const ctxMedida = document.createElement("canvas").getContext("2d");
-    if (!ctxMedida) { alert("Não foi possível preparar a imagem."); return; }
-
-    const linhasTexto = (ctx: CanvasRenderingContext2D, texto: string, larguraMax: number) => {
-      const palavras = (texto || "—").trim().split(/\s+/);
+    const margem = 30;
+    const espaco = 18;
+    const coluna = (largura - margem * 2 - espaco) / 2;
+    const medida = document.createElement("canvas").getContext("2d");
+    if (!medida) { alert("Não foi possível preparar a imagem."); return; }
+    type Texto = { texto: string; cor: string; fonte: string; fundo?: string };
+    type Cartao = { linhas: Texto[]; altura: number; extras: number };
+    const turnos: { titulo: string; horario: string; cards: Cartao[] }[] = [
+      { titulo: "MANHÃ", horario: "08:30", cards: [] },
+      { titulo: "TARDE", horario: "13:00", cards: [] },
+    ];
+    const quebrar = (texto: string, fonte: string) => {
+      medida.font = fonte;
       const linhas: string[] = [];
       let linha = "";
-      for (const palavra of palavras) {
-        const proposta = linha ? `${linha} ${palavra}` : palavra;
-        if (ctx.measureText(proposta).width > larguraMax && linha) {
-          linhas.push(linha);
-          linha = palavra;
-        } else {
-          linha = proposta;
+      for (const palavra of texto.trim().split(/\s+/)) {
+        if (linha && medida.measureText(linha + " " + palavra).width > coluna - 48) {
+          linhas.push(linha); linha = "";
+        }
+        if (linha) linha += " ";
+        for (const letra of palavra) {
+          if (linha && medida.measureText(linha + letra).width > coluna - 48) {
+            linhas.push(linha); linha = "";
+          }
+          linha += letra;
         }
       }
       if (linha) linhas.push(linha);
-      return linhas.length ? linhas : ["—"];
+      return linhas;
     };
-
-    type LinhaAgenda = { ag: Agendamento; altura: number; textos: string[][] };
-    type TurnoAgenda = { titulo: string; horario: string; linhas: LinhaAgenda[] };
-    const turnos: TurnoAgenda[] = [
-      { titulo: "MANHÃ", horario: "08:30", linhas: [] },
-      { titulo: "TARDE", horario: "13:00", linhas: [] },
-    ];
-
     for (const ag of lista) {
-      const raca = pets.find((pet) => pet.id === ag.pet_id)?.raca?.trim();
-      const nomePetComRaca = `${ag.petNome || "Pet"} (${raca || "Raça não informada"})`;
+      const linhas: Texto[] = [];
+      const adicionar = (texto: string, cor: string, fonte: string, fundo?: string) => {
+        quebrar(texto, fonte).forEach(texto => linhas.push({ texto, cor, fonte, fundo }));
+      };
+      const raca = pets.find(pet => pet.id === ag.pet_id)?.raca?.trim();
       const plano = ag.plano === "Mensal" || ag.plano === "Quinzenal" ? ag.plano : "Avulso";
       const banho = ag.numero_banho ? `${ag.numero_banho}º${ag.ciclo && ag.ciclo > 1 ? ` / C${ag.ciclo}` : ""}` : "1º";
-      const textosBase = ["", ag.tutorNome || "Tutor não informado", nomePetComRaca,
-        `${plano} • ${banho}`, obterNomeServico(ag), ag.observacoes?.trim() || "—"];
-      const textos = textosBase.map((texto, i) => {
-        ctxMedida.font = `${i === 1 || i === 2 ? "bold " : ""}22px Arial, sans-serif`;
-        return linhasTexto(ctxMedida, texto, larguras[i] - 22);
-      });
-      const maiorNumeroLinhas = Math.max(1, ...textos.map((item) => item.length));
-      const altura = Math.max(68, maiorNumeroLinhas * 30 + 24);
-      turnos[obterTurno(ag.horario) === "Manhã" ? 0 : 1].linhas.push({ ag, altura, textos });
+      const extras = extrasComprovantes.filter(extra => extra.agendamento_id === ag.id && !cobrancaCancelada(extra.pagamento_status));
+      adicionar(`${ag.petNome || "Pet"} (${raca || "Raça não informada"})`, "#065f46", "bold 28px Arial");
+      adicionar(`Tutor: ${ag.tutorNome || "Tutor não informado"}`, "#334155", "24px Arial");
+      adicionar(`${plano} • ${banho}`, "#475569", "24px Arial");
+      adicionar(obterNomeServico(ag), "#17251f", "bold 26px Arial");
+      extras.forEach(extra => adicionar(`+ ${extra.nome_servico}`, "#854d0e", "bold 24px Arial", "#fef3c7"));
+      if (ag.observacoes?.trim()) adicionar(`Obs.: ${ag.observacoes.trim()}`, "#9a3412", "bold 24px Arial", "#ffedd5");
+      turnos[obterTurno(ag.horario) === "Manhã" ? 0 : 1].cards.push({ linhas, altura: linhas.length * 36 + 24, extras: extras.length });
     }
-
-    const alturaCabecalho = 180;
-    const alturaTituloTurno = 70;
-    const alturaCabecalhoTabela = 46;
-    const espacoTurnos = 18;
-    const alturaRodape = 120;
-    const alturaTotal = alturaCabecalho + 28 + turnos.reduce((soma, turno) =>
-      soma + alturaTituloTurno + alturaCabecalhoTabela +
-      (turno.linhas.length ? turno.linhas.reduce((acc, linha) => acc + linha.altura, 0) : 70) +
-      espacoTurnos, 0) + alturaRodape;
-
-    // Não corta informações: se a imagem ultrapassar o limite de altura, informa o usuário.
-    if (alturaTotal > 14000) {
-      alert("A agenda deste dia é grande demais para copiar em uma única imagem. Entre em contato para habilitar a divisão em páginas.");
-      return;
-    }
-
+    const alturaTurno = (turno: typeof turnos[number]) => 72 + Math.max(58, turno.cards.reduce((n, card) => n + card.altura + 10, 0));
+    const alturaTotal = 164 + Math.max(...turnos.map(alturaTurno)) + 88;
+    if (alturaTotal > 14000) { alert("A agenda é grande demais para uma única imagem."); return; }
     const canvas = document.createElement("canvas");
     canvas.width = largura;
     canvas.height = alturaTotal;
     const ctx = canvas.getContext("2d");
     if (!ctx) { alert("Não foi possível desenhar a imagem."); return; }
-
     const bloco = (x: number, y: number, w: number, h: number, cor: string) => {
-      ctx.fillStyle = cor;
-      ctx.fillRect(x, y, w, h);
+      ctx.fillStyle = cor; ctx.fillRect(x, y, w, h);
     };
     const escrever = (texto: string, x: number, y: number, cor: string, fonte: string) => {
-      ctx.fillStyle = cor;
-      ctx.font = fonte;
-      ctx.fillText(texto, x, y);
+      ctx.fillStyle = cor; ctx.font = fonte; ctx.fillText(texto, x, y);
     };
-    const arredondado = (x: number, y: number, w: number, h: number, raio: number, cor: string) => {
-      ctx.beginPath();
-      ctx.roundRect(x, y, w, h, raio);
-      ctx.fillStyle = cor;
-      ctx.fill();
-    };
-
-    bloco(0, 0, largura, alturaTotal, "#f8fbfa");
-    bloco(0, 0, largura, alturaCabecalho, "#064e3b");
-
-    // A logo original é mantida em seu fundo branco, sem modificar suas cores.
+    bloco(0, 0, largura, alturaTotal, "#f1f5f3");
+    bloco(0, 0, largura, 144, "#064e3b");
     if (logoCarregada) {
-      arredondado(margem, 24, 155, 132, 14, "#ffffff");
-      const escala = Math.min(139 / logo.naturalWidth, 119 / logo.naturalHeight);
-      const w = logo.naturalWidth * escala;
-      const h = logo.naturalHeight * escala;
-      ctx.drawImage(logo, margem + (155 - w) / 2, 24 + (132 - h) / 2, w, h);
-    } else {
-      escrever("AG", margem + 24, 105, "#ffffff", "bold 55px Arial, sans-serif");
+      bloco(margem, 14, 130, 116, "#ffffff");
+      const escala = Math.min(118 / logo.naturalWidth, 104 / logo.naturalHeight);
+      const w = logo.naturalWidth * escala, h = logo.naturalHeight * escala;
+      ctx.drawImage(logo, margem + (130 - w) / 2, 14 + (116 - h) / 2, w, h);
     }
-    escrever("AGROMINAS", 220, 83, "#ffffff", "bold 53px Arial, sans-serif");
-    escrever("BANHO E TOSA", 223, 121, "#a7f3d0", "bold 25px Arial, sans-serif");
-    bloco(650, 36, 2, 107, "#6ee7b7");
-    escrever("AGENDA DO DIA", 690, 80, "#ffffff", "bold 48px Arial, sans-serif");
-    escrever(formatarDataLocal(dataSelecionada), 692, 121, "#d1fae5", "26px Arial, sans-serif");
-    escrever("PROGRAMAÇÃO DA EQUIPE DO SPA", 692, 151, "#a7f3d0", "bold 18px Arial, sans-serif");
-
-    let y = alturaCabecalho + 28;
-    for (const turno of turnos) {
-      arredondado(margem, y, larguraTabela, 60, 12, "#d1fae5");
-      escrever(`${turno.titulo}  •  ${turno.horario}`, margem + 20, y + 40, "#064e3b", "bold 30px Arial, sans-serif");
-      const totalTurno = `${turno.linhas.length} ${turno.linhas.length === 1 ? "PET" : "PETS"}`;
-      ctx.font = "bold 23px Arial, sans-serif";
-      const larguraSelo = Math.max(125, ctx.measureText(totalTurno).width + 42);
-      arredondado(largura - margem - larguraSelo - 15, y + 10, larguraSelo, 40, 20, "#059669");
-      escrever(totalTurno, largura - margem - larguraSelo + 6, y + 38, "#ffffff", "bold 23px Arial, sans-serif");
-      y += alturaTituloTurno;
-
-      bloco(margem, y, larguraTabela, alturaCabecalhoTabela, "#065f46");
-      let x = margem;
-      titulos.forEach((titulo, i) => {
-        escrever(titulo, x + 10, y + 31, "#ffffff", "bold 17px Arial, sans-serif");
-        x += larguras[i];
-      });
-      y += alturaCabecalhoTabela;
-
-      if (!turno.linhas.length) {
-        bloco(margem, y, larguraTabela, 70, "#ffffff");
-        escrever("Nenhum pet agendado neste turno", margem + 20, y + 45, "#64748b", "23px Arial, sans-serif");
-        y += 70;
-      }
-      turno.linhas.forEach((linha, indice) => {
-        bloco(margem, y, larguraTabela, linha.altura, indice % 2 ? "#eef5f3" : "#ffffff");
-        bloco(margem, y + linha.altura - 1, larguraTabela, 1, "#dbe8e3");
-        let x = margem;
-        larguras.forEach((larguraColuna, coluna) => {
-          if (coluna) bloco(x, y, 1, linha.altura, "#e2e8e5");
-          if (coluna === 0) {
-            escrever(String(indice + 1), x + 15, y + 36, "#334155", "bold 22px Arial, sans-serif");
-          } else {
-            linha.textos[coluna].forEach((texto, indiceTexto) => {
-              escrever(texto, x + 10, y + 33 + indiceTexto * 30,
-                coluna === 2 ? "#065f46" : coluna === 4 ? "#0f172a" : coluna === 5 && texto !== "—" ? "#065f46" : "#334155",
-                `${coluna === 1 || coluna === 2 || coluna === 4 || (coluna === 5 && texto !== "—") ? "bold " : ""}22px Arial, sans-serif`);
-            });
-          }
-          x += larguraColuna;
+    escrever("AGROMINAS SPA PET", 180, 62, "#ffffff", "bold 42px Arial");
+    escrever("AGENDA DO DIA", 180, 106, "#a7f3d0", "bold 28px Arial");
+    escrever(formatarDataLocal(dataSelecionada), 1040, 83, "#ffffff", "bold 32px Arial");
+    turnos.forEach((turno, i) => {
+      const x = margem + i * (coluna + espaco);
+      let y = 164;
+      bloco(x, y, coluna, 60, "#065f46");
+      escrever(`${turno.titulo} • ${turno.horario}`, x + 18, y + 39, "#ffffff", "bold 30px Arial");
+      const total = `${turno.cards.length} pets`;
+      ctx.font = "bold 25px Arial";
+      escrever(total, x + coluna - 18 - ctx.measureText(total).width, y + 39, "#ffffff", "bold 25px Arial");
+      y += 72;
+      if (!turno.cards.length) escrever("Nenhum pet agendado", x + 18, y + 35, "#64748b", "24px Arial");
+      turno.cards.forEach(card => {
+        bloco(x, y, coluna, card.altura, "#ffffff");
+        bloco(x, y, 5, card.altura, "#059669");
+        card.linhas.forEach((linha, j) => {
+          const ly = y + 12 + j * 36;
+          if (linha.fundo) bloco(x + 12, ly, coluna - 24, 34, linha.fundo);
+          escrever(linha.texto, x + 24, ly + 27, linha.cor, linha.fonte);
         });
-        y += linha.altura;
+        y += card.altura + 10;
       });
-      y += espacoTurnos;
-    }
-
-    arredondado(margem, y + 10, 345, 78, 13, "#d1fae5");
-    escrever("TOTAL DO DIA", margem + 20, y + 40, "#065f46", "bold 22px Arial, sans-serif");
-    escrever(`${lista.length} ${lista.length === 1 ? "PET" : "PETS"}`, margem + 20, y + 75, "#064e3b", "bold 34px Arial, sans-serif");
-    escrever("AGROMINAS  •  USO INTERNO DA EQUIPE", 820, y + 61, "#64748b", "bold 21px Arial, sans-serif");
+    });
+    const totalExtras = turnos.reduce((n, turno) => n + turno.cards.reduce((m, card) => m + card.extras, 0), 0);
+    bloco(margem, alturaTotal - 76, largura - margem * 2, 56, "#d1fae5");
+    escrever(`TOTAL DO DIA: ${lista.length} pets  •  ${totalExtras} serviços extras`, margem + 18, alturaTotal - 39, "#064e3b", "bold 30px Arial");
 
     try {
       const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
