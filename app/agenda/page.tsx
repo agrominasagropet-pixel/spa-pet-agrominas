@@ -4,7 +4,7 @@ import { ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { associarDadosAgenda, CAMPOS_PETS_AGENDA, confirmarLeituraAgenda, ErroLeituraAgenda } from "@/lib/agenda-dados";
 import { paginar } from "@/lib/paginacao";
-import { extraRecebimentoConfirmado, resumirCiclo, resumirAvulso, valorBaseCiclo, type ReajusteCiclo, type ConversaoFinanceira, type ParcelaConversao } from "@/lib/financeiro";
+import { centavos, extraRecebimentoConfirmado, resumirCiclo, resumirAvulso, valorBaseCiclo, type ReajusteCiclo, type ConversaoFinanceira, type ParcelaConversao } from "@/lib/financeiro";
 import { cobrancaCancelada } from "@/lib/conferencia-financeira";
 import MenuLateral from "@/app/components/MenuLateral";
 
@@ -26,7 +26,10 @@ type Pet = {
   raca: string | null;
   whatsapp: string;
   tutorNome: string;
+  frequencia?: string | null;
+  valor_total?: number | null;
 };
+type PetBancoAgenda = Omit<Pet, "whatsapp" | "tutorNome">;
 
 type Servico = {
   id: string;
@@ -674,10 +677,11 @@ export default function AgendaPage() {
           .from("clientes")
           .select("id, nome, whatsapp, telefone")
           .order("nome").order("id").range(inicio, fim), "clientes"),
-        paginar<Pick<Pet, "id" | "nome" | "cliente_id" | "sexo" | "raca">>((inicio, fim) => supabase
+        paginar<PetBancoAgenda>((inicio, fim) => supabase
           .from("pets")
-          .select(CAMPOS_PETS_AGENDA)
-          .order("nome").order("id").range(inicio, fim), "pets"),
+          .select(administrador ? `${CAMPOS_PETS_AGENDA},frequencia,valor_total` : CAMPOS_PETS_AGENDA)
+          .order("nome").order("id").range(inicio, fim)
+          .overrideTypes<PetBancoAgenda[], { merge: false }>(), "pets"),
         paginar<Servico>((inicio, fim) => supabase
           .from("servicos")
           .select("id, nome, preco, duracao_minutos")
@@ -812,7 +816,12 @@ export default function AgendaPage() {
   function valorParaRenovar(ag: Agendamento) {
     const ciclo = agendamentos.filter(item => ehPlano(item) && item.pet_id === ag.pet_id && item.ciclo === ag.ciclo);
     const base = valorBaseCiclo(ciclo);
-    return base === null ? null : base / 100;
+    if (base === null) return null;
+    const pet = pets.find(item => item.id === ag.pet_id);
+    const precoCadastro = statusNormalizado(pet?.frequencia) === statusNormalizado(ag.plano)
+      ? centavos(pet?.valor_total)
+      : null;
+    return (precoCadastro ?? base) / 100;
   }
 
   // Renovação manual, atômica no banco, sem alterar o histórico dos ciclos anteriores.

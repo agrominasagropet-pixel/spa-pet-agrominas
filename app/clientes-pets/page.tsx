@@ -10,6 +10,39 @@ type Frequencia = "Avulso" | "Quinzenal" | "Mensal";
 type Turno = "Manhã" | "Tarde";
 type PagamentoPlano = "Pago" | "Pendente" | "Parcial" | "Cancelado" | "A conferir";
 
+type ResultadoReajuste = {
+  valor_anterior: number | null;
+  valor_novo: number;
+  valores_anteriores: number[];
+  atualizados: number;
+  preservados: number;
+  motivos: Record<string, number>;
+};
+
+const motivosReajuste: Record<string, string> = {
+  anterior: "anteriores a hoje", cancelado: "cancelados",
+  financeiro: "pagamento, recebimento ou situação financeira protegida",
+  conversao: "conversões protegidas",
+  valor_individual: "preços individuais preservados",
+  ciclo_inconsistente: "ciclos a conferir", atendimento_inconsistente: "atendimentos a conferir",
+  ja_sincronizado: "já sincronizados", sem_agendamentos: "sem agendamentos nesta frequência",
+  mesmo_valor: "valor do cadastro inalterado",
+  sincronizacao_desativada: "sincronização desativada",
+};
+
+function mensagemReajuste(nome: string, resultado: ResultadoReajuste) {
+  const anterior = resultado.valor_anterior === null ? "sem valor cadastrado" : formatarMoeda(resultado.valor_anterior);
+  const motivos = Object.entries(resultado.motivos)
+    .map(([codigo, total]) => `${total ? `${total} ` : ""}${motivosReajuste[codigo] ?? codigo}`).join(", ");
+  const valores = resultado.valores_anteriores.map(formatarMoeda).join(", ");
+  return [
+    `${nome} · ${anterior} → ${formatarMoeda(resultado.valor_novo)}`,
+    `${resultado.atualizados} atualizado(s) · ${resultado.preservados} preservado(s)`,
+    valores && `Valores anteriores nos atendimentos: ${valores}`,
+    motivos,
+  ].filter(Boolean).join("\n");
+}
+
 type ServicosPet = {
   banhoTosa: string;
   tosas: string[];
@@ -854,6 +887,7 @@ export default function ClientesPetsPage() {
     useState<Pet[]>([
       criarPet("novo-1"),
     ]);
+  const [reaplicarValores, setReaplicarValores] = useState<string[]>([]);
 
   const [
     modalPlanoPet,
@@ -1198,6 +1232,7 @@ export default function ClientesPetsPage() {
   function abrirEdicao(
     cliente: Cliente
   ) {
+    setReaplicarValores([]);
     setModoEdicao(true);
 
     setClienteEditandoId(
@@ -1615,16 +1650,6 @@ export default function ClientesPetsPage() {
       const eraAvulso = cadastroAtual?.frequencia === "Avulso";
       if (!eraAvulso && cadastroAtual?.frequencia !== pet.servicos.frequencia) continue;
 
-      const inicio = pet.servicos.dataInicio;
-      if (!inicio || inicio < hojeISO()) {
-        throw new Error(`Para iniciar o plano de ${pet.nome}, escolha a data de hoje ou uma data futura para o primeiro atendimento.`);
-      }
-
-      const quantidade = quantidadeBanhosPorCiclo(pet.servicos.frequencia);
-      const intervalo = intervaloEntreBanhos(pet.servicos.frequencia);
-      const datas = Array.from({ length: quantidade }, (_, i) => adicionarDias(inicio, i * intervalo));
-      const horario = horarioDoTurno(pet.servicos.turno);
-
       const { data: anteriores, error: erroAgenda } = await supabase
         .from("agendamentos")
         .select("ciclo,data,horario,status,plano")
@@ -1639,6 +1664,15 @@ export default function ClientesPetsPage() {
       // Recupera também um plano salvo no cadastro sem agendamentos,
       // mesmo que o pet não possua histórico de atendimento avulso.
       // A confirmação e a checagem de conflitos abaixo permanecem obrigatórias.
+
+      const inicio = pet.servicos.dataInicio;
+      if (!inicio || inicio < hojeISO()) {
+        throw new Error(`Para iniciar o plano de ${pet.nome}, escolha a data de hoje ou uma data futura para o primeiro atendimento.`);
+      }
+      const quantidade = quantidadeBanhosPorCiclo(pet.servicos.frequencia);
+      const intervalo = intervaloEntreBanhos(pet.servicos.frequencia);
+      const datas = Array.from({ length: quantidade }, (_, i) => adicionarDias(inicio, i * intervalo));
+      const horario = horarioDoTurno(pet.servicos.turno);
 
       const conflito = existentes.some((item) =>
         datas.includes(String(item.data)) &&
@@ -1660,8 +1694,14 @@ export default function ClientesPetsPage() {
         `Valor do ciclo: ${formatarMoeda(valorNumerico(pet.servicos.valorTotal))}\n\n` +
         `O banho avulso anterior e seu pagamento serão preservados.`
       );
-      if (!confirmou) return false;
+      if (!confirmou) return null;
     }
+
+    const reaplicacoes = pets.filter(pet => reaplicarValores.includes(pet.id));
+    if (reaplicacoes.length && !window.confirm(
+      "Sincronizar os valores abaixo nos agendamentos elegíveis? Preços individuais pendentes também serão substituídos.\n\n" +
+      reaplicacoes.map(pet => `${pet.nome} · ${pet.servicos.frequencia} · ${formatarMoeda(pet.servicos.valorTotal)}`).join("\n")
+    )) return null;
 
     const {
       error: erroCliente,
@@ -1713,6 +1753,7 @@ export default function ClientesPetsPage() {
       throw erroCliente;
     }
 
+    const resultadosReajuste: string[] = [];
     for (const pet of pets) {
       const dadosPet = {
         cliente_id:
@@ -1806,6 +1847,7 @@ export default function ClientesPetsPage() {
         const precoOriginal = original.servicos.valorTotal === "" ? null : valorNumerico(original.servicos.valorTotal);
         const { valor_total: precoNovo, ...outrosDados } = dadosPet;
         const alterouPreco = precoNovo !== precoOriginal;
+        const reaplicar = reaplicarValores.includes(pet.id);
         const novoPlano = mudancasDePlano.get(pet.id);
         let idsCriados: string[] = [];
 
@@ -1822,13 +1864,15 @@ export default function ClientesPetsPage() {
             ? atualizacao.is("valor_total", null)
             : atualizacao.eq("valor_total", precoOriginal);
         }
-        const { error } = alterouPreco
-          ? await supabase.rpc("salvar_reajuste_pet_agrominas", {
+        const resultado = alterouPreco || reaplicar
+          ? await supabase.rpc("salvar_reajuste_pet_v2_agrominas", {
               p_pet: pet.id,
               p_valor_anterior: precoOriginal,
               p_dados: dadosPet,
+              p_confirmar_reaplicacao: reaplicar,
             })
           : await atualizacao.select("id").single();
+        const { data, error } = resultado;
 
         if (error) {
           if (idsCriados.length) {
@@ -1842,9 +1886,12 @@ export default function ClientesPetsPage() {
             ? `O cadastro de ${pet.nome} mudou. Reabra a edição e tente novamente.`
             : error.message);
         }
+        if ((alterouPreco || reaplicar) && data) {
+          resultadosReajuste.push(mensagemReajuste(pet.nome, data as ResultadoReajuste));
+        }
       }
     }
-    return true;
+    return resultadosReajuste;
   }
 
   async function salvarCliente() {
@@ -1958,8 +2005,8 @@ export default function ClientesPetsPage() {
       }
 
       if (modoEdicao) {
-        const atualizado = await atualizarClienteExistente();
-        if (!atualizado) return;
+        const resultados = await atualizarClienteExistente();
+        if (!resultados) return;
 
         const dadosAtualizados =
           await carregarClientes();
@@ -1986,7 +2033,7 @@ export default function ClientesPetsPage() {
         limparFormulario();
 
         alert(
-          "Cadastro atualizado com sucesso!"
+          ["Cadastro atualizado com sucesso!", ...resultados].join("\n\n")
         );
 
         return;
@@ -3708,6 +3755,14 @@ export default function ClientesPetsPage() {
                             <label className="text-sm font-semibold text-slate-700">
                               Valor do ciclo
                             </label>
+                            {modoEdicao && !pet.id.startsWith("novo-") && (
+                              <button type="button" aria-pressed={reaplicarValores.includes(pet.id)}
+                                onClick={() => setReaplicarValores(itens => itens.includes(pet.id)
+                                  ? itens.filter(id => id !== pet.id) : [...itens, pet.id])}
+                                className="ml-2 text-sm font-semibold text-emerald-800 underline">
+                                {reaplicarValores.includes(pet.id) ? "Sincronização selecionada" : "Sincronizar valor ao salvar"}
+                              </button>
+                            )}
 
                             <input
                               value={
